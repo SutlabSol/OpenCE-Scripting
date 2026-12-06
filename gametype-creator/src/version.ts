@@ -1,4 +1,4 @@
-export const APP_VERSION = "0.6.0";
+export const APP_VERSION = "0.6.1";
 
 export interface ReleaseNoteEntry {
   version: string;
@@ -8,6 +8,16 @@ export interface ReleaseNoteEntry {
 }
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
+  {
+    version: "0.6.1",
+    date: "2026-12-07",
+    title: "Upstream OpenCE Sync (cda675c8) & Linux/Android/Web CI Build Fixes",
+    highlights: [
+      "Synced OpenCE Scripting with latest upstream OpenCE main (cda675c8, 143 commits): unified network_host_policy, talking timer recordings, DualSense rules & licenses, zlib 1.3.2 deflate, deduplicated third-party build scripts, and lighting/shadow refinements (network protocol v44).",
+      "Fixed Linux strict-ANSI Lua build: matched 64-bit lua_Integer ABI in studio_lua.c under -std=gnu89 -D__STRICT_ANSI__ (LLONG_MAX).",
+      "Fixed Android & Web linking and non-server base variants: exposed server_gametype_file_name_valid/script_path_valid outside HALO_SERVER_BUILD, implemented AArch64 (arm64_32) setjmp/longjmp in guest_setjmp.s for Lua ldo.c, and added full d->base variant dispatch in studio_gametype_mp_build().",
+    ],
+  },
   {
     version: "0.6.0",
     date: "2026-12-07",

@@ -693,6 +693,76 @@ void studio_gametype_mp_description(short mp_slot, wchar_t *text, short size)
 	text[i] = 0;
 }
 
+static void studio_build_base_fallback(char const *base, char const *shown_name,
+	struct game_variant *variant, struct game_variant_options *options)
+{
+	static struct
+	{
+		char const *name;
+		struct game_variant *(*build)(struct game_variant *variant);
+	} const base_table[] = {
+		{ "team_slayer", build_game_variant_team_slayer },
+		{ "teamslayer", build_game_variant_team_slayer },
+		{ "tslayer", build_game_variant_team_slayer },
+		{ "slayer_pro", build_game_variant_slayer_pro },
+		{ "elimination", build_game_variant_elimination },
+		{ "phantoms", build_game_variant_phantoms },
+		{ "endurance", build_game_variant_endurance },
+		{ "rockets", build_game_variant_rockets },
+		{ "snipers", build_game_variant_snipers },
+		{ "stalker", build_game_variant_stalker },
+		{ "ctf", build_game_variant_ctf },
+		{ "ctf_pro", build_game_variant_ctf_pro },
+		{ "iron_ctf", build_game_variant_iron_ctf },
+		{ "ironctf", build_game_variant_iron_ctf },
+		{ "invasion", build_game_variant_invasion },
+		{ "oddball", build_game_variant_oddball },
+		{ "team_oddball", build_game_variant_team_oddball },
+		{ "teamoddball", build_game_variant_team_oddball },
+		{ "reverse_tag", build_game_variant_reverse_tag },
+		{ "accumulation", build_game_variant_accumulation },
+		{ "juggernaut", build_game_variant_juggernaut },
+		{ "king", build_game_variant_king },
+		{ "koth", build_game_variant_king },
+		{ "team_king", build_game_variant_team_king },
+		{ "team_koth", build_game_variant_team_king },
+		{ "king_pro", build_game_variant_king_pro },
+		{ "crazy_king", build_game_variant_crazy_king },
+		{ "race", build_game_variant_race },
+		{ "team_race", build_game_variant_team_race },
+		{ "teamrace", build_game_variant_team_race },
+		{ "rally", build_game_variant_rally },
+		{ "team_rally", build_game_variant_team_rally },
+	};
+	struct game_variant temporary;
+	long i;
+
+	if (!base || !game_modes_gametype_by_name(base, variant, options))
+	{
+		struct game_variant *(*builder)(struct game_variant *variant) = build_game_variant_slayer;
+		if (base && base[0])
+		{
+			for (i = 0; i < (long)NUMBEROF(base_table); i++)
+			{
+				if (studio_str_eq_ci(base, base_table[i].name))
+				{
+					builder = base_table[i].build;
+					break;
+				}
+			}
+		}
+		*variant = *builder(&temporary);
+		game_variant_options_default(variant, options);
+	}
+	if (shown_name && shown_name[0])
+	{
+		long limit = (long)NUMBEROF(variant->human_readable_game_description) - 1;
+		for (i = 0; i < limit && shown_name[i]; i++)
+			variant->human_readable_game_description[i] = (wchar_t)(unsigned char)shown_name[i];
+		variant->human_readable_game_description[i] = 0;
+	}
+}
+
 void studio_gametype_mp_build(short mp_slot, struct game_variant *variant, struct game_variant_options *options)
 {
 	struct studio_gametype_def const *d = studio_runtime_get(mp_slot);
@@ -707,16 +777,9 @@ void studio_gametype_mp_build(short mp_slot, struct game_variant *variant, struc
 	}
 	studio.reentrancy++;
 	if (!server_gametype_build(d->slug, NULL, 0, variant, options, reason, (long)sizeof(reason)))
-	{
-		*variant = *build_game_variant_slayer(&temporary);
-		game_variant_options_default(variant, options);
-		studio_gametype_options_set_slot(options, mp_slot);
-	}
-	else
-	{
-		studio_gametype_options_set_slot(options, mp_slot);
-		game_modes_options_sanitize(options);
-	}
+		studio_build_base_fallback(d->base, d->name[0] ? d->name : d->slug, variant, options);
+	studio_gametype_options_set_slot(options, mp_slot);
+	game_modes_options_sanitize(options);
 	studio.reentrancy--;
 }
 

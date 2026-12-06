@@ -7,19 +7,8 @@ A dedicated server's gametype files (server_toml.h).
 #include "server_toml.h"
 #include "server_mode.h"
 
-#if HALO_SERVER_BUILD
-
-#include "platform.h"
-#include "port_config.h"
-#include "posix.h"
-#include "tomlc17.h"
-
 #include <ctype.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-
-static const char *const engine_tables[] = { "ctf", "slayer", "king", "oddball", "race" };
 
 int server_gametype_file_name_valid(const char *name)
 {
@@ -33,25 +22,6 @@ int server_gametype_file_name_valid(const char *name)
 			return 0;
 	}
 	return index > 0;
-}
-
-/* a value of the file as its rule takes it: its text */
-static int gametype_value_text(toml_datum_t datum, char *text, int size)
-{
-	switch (datum.type)
-	{
-	case TOML_BOOLEAN:
-		snprintf(text, (size_t)size, "%s", datum.u.boolean ? "true" : "false");
-		return 1;
-	case TOML_INT64:
-		snprintf(text, (size_t)size, "%lld", (long long)datum.u.int64);
-		return 1;
-	case TOML_STRING:
-		snprintf(text, (size_t)size, "%s", datum.u.s);
-		return 1;
-	default:
-		return 0;
-	}
 }
 
 int server_gametype_script_path_valid(const char *rel)
@@ -79,6 +49,37 @@ int server_gametype_script_path_valid(const char *rel)
 		return 0;
 	}
 	return 1;
+}
+
+#if HALO_SERVER_BUILD
+
+#include "platform.h"
+#include "port_config.h"
+#include "posix.h"
+#include "tomlc17.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+
+static const char *const engine_tables[] = { "ctf", "slayer", "king", "oddball", "race" };
+
+/* a value of the file as its rule takes it: its text */
+static int gametype_value_text(toml_datum_t datum, char *text, int size)
+{
+	switch (datum.type)
+	{
+	case TOML_BOOLEAN:
+		snprintf(text, (size_t)size, "%s", datum.u.boolean ? "true" : "false");
+		return 1;
+	case TOML_INT64:
+		snprintf(text, (size_t)size, "%lld", (long long)datum.u.int64);
+		return 1;
+	case TOML_STRING:
+		snprintf(text, (size_t)size, "%s", datum.u.s);
+		return 1;
+	default:
+		return 0;
+	}
 }
 
 static int gametype_error(struct server_gametype_file *file, int line, const char *format, const char *a,

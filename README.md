@@ -10,7 +10,7 @@
   <a href="docs/LUA_SCRIPTING.md"><img src="https://img.shields.io/badge/Docs-Lua_5.4_Studio-10b981?style=for-the-badge" alt="Lua 5.4 Studio Guide"></a>
 </p>
 
-**OpenCE Scripting** ([SutlabSol/OpenCE-Scripting](https://github.com/SutlabSol/OpenCE-Scripting)) extends [OpenCommunityEdition/OpenCE](https://github.com/OpenCommunityEdition/OpenCE) (synced with upstream `main`) with a **host-authoritative sandboxed Lua 5.4.9 scripting runtime (`STUDIO` gametypes)**, **SAPP compatibility**, **additive wire replication (`Msg 108` & `Msg 109`)**, and the cross-platform **OpenCE Gametype Creator (`v0.6.0`)**.
+**OpenCE Scripting** ([SutlabSol/OpenCE-Scripting](https://github.com/SutlabSol/OpenCE-Scripting)) extends [OpenCommunityEdition/OpenCE](https://github.com/OpenCommunityEdition/OpenCE) (synced with upstream `main` `cda675c8`) with a **host-authoritative sandboxed Lua 5.4.9 scripting runtime (`STUDIO` gametypes)**, **SAPP compatibility**, **additive wire replication (`Msg 108` & `Msg 109`)**, and the cross-platform **OpenCE Gametype Creator (`v0.6.1`)**.
 
 - **Zero Custom Maps Required:** Scripts inspect live scenario anchors (`map.anchor`), player spawns (`map.spawns`), and loaded map scenery (`map.scenery_catalog`), letting you play Prop Hunt, CS:GO Economy, Battle Royale, Smash Bros, Freeze Tag, Zombies, Dodgeball, and SAPP ports directly on stock, Custom Edition, and MCC maps.
 - **Vanilla Wire Compatibility (`HALO_PORT_NETWORK_VERSION = 44`):** Scripts run **only on the match host or dedicated server**. Joining clients never download or execute Lua code and remain 100% network-compatible via bounded state sync (`_distributed_message_studio_entity` / `_distributed_message_studio_fx`).
@@ -26,7 +26,7 @@ See the quick guide in [docs/LUA_SCRIPTING.md](docs/LUA_SCRIPTING.md) and the fu
 - [Architecture & Wire Protocol (`v44` + `Msg 108/109`)](#architecture--wire-protocol-v44--msg-108109)
 - [Security Model & Host Controls](#security-model--host-controls)
 - [Lua 5.4.9 API & SAPP Compatibility](#lua-549-api--sapp-compatibility)
-- [OpenCE Gametype Creator (`gametype-creator/`, `v0.6.0`)](#opence-gametype-creator-gametype-creator-v060)
+- [OpenCE Gametype Creator (`gametype-creator/`, `v0.6.1`)](#opence-gametype-creator-gametype-creator-v061)
 - [Included Starter Presets (19 Playable Modes)](#included-starter-presets-19-playable-modes)
 - [Cross-Platform Usage Guide](#cross-platform-usage-guide)
 - [Automated Verification & Test Suites](#automated-verification--test-suites)
@@ -89,7 +89,7 @@ All Lua execution is **host-authoritative only**; clients execute zero untrusted
 
 ---
 
-## OpenCE Gametype Creator (`gametype-creator/`, `v0.6.0`)
+## OpenCE Gametype Creator (`gametype-creator/`, `v0.6.1`)
 
 A companion visual studio built with **React + TypeScript + Tailwind + Tauri v2**, available as a native desktop app (**Windows, Linux, macOS**) and an installable cross-platform **Web PWA**:
 
@@ -200,16 +200,16 @@ storage for the site - nothing is uploaded ([port/web/README.md](port/web/README
 
 ## Download
 
-### OpenCE Scripting (`v0.6.0`) Releases
+### OpenCE Scripting (`v0.6.1`) Releases
 
 Releases of this fork (including pre-installed Lua 5.4 Studio presets and the companion Gametype Creator) are published on [**SutlabSol/OpenCE-Scripting Releases**](https://github.com/SutlabSol/OpenCE-Scripting/releases/latest):
 
 | Package | Contents & Target Platforms | Download |
 | --- | --- | --- |
-| **Windows Client & Server** | Complete `halo.exe`, `SDL3.dll`, `brokers.txt`, `masters.txt`, docs, third-party notices, + `gametypes/` (4 vanilla + 19 Lua Studio presets) | [halo-windows-release.zip](https://github.com/SutlabSol/OpenCE-Scripting/releases/latest/download/halo-windows-release.zip) |
-| **Gametype Creator (Windows)** | Native Tauri Windows desktop app (`OpenCE-Gametype-Creator-v0.6.0.exe`) + 19 presets + docs | [OpenCE-Gametype-Creator-v0.6.0-windows.zip](https://github.com/SutlabSol/OpenCE-Scripting/releases/latest/download/OpenCE-Gametype-Creator-v0.6.0-windows.zip) |
-| **Gametype Creator (Web PWA)** | Cross-platform static PWA for Windows, macOS, Linux, Android, and iOS browsers | [OpenCE-Gametype-Creator-v0.6.0-web-pwa.zip](https://github.com/SutlabSol/OpenCE-Scripting/releases/latest/download/OpenCE-Gametype-Creator-v0.6.0-web-pwa.zip) |
-| **Studio Presets Pack** | All 19 Lua 5.4 Studio `.toml` bundles for drop-in use on Linux, Android, Web, and Dedicated Servers | [OpenCE-Studio-Gametypes-Pack-v0.6.0.zip](https://github.com/SutlabSol/OpenCE-Scripting/releases/latest/download/OpenCE-Studio-Gametypes-Pack-v0.6.0.zip) |
+| **Windows Client & Server** | Complete `halo.exe`, `SDL3.dll`, `talking-timer.bin`, `brokers.txt`, `masters.txt`, docs, third-party notices, + `gametypes/` (4 vanilla + 19 Lua Studio presets) | [halo-windows-release.zip](https://github.com/SutlabSol/OpenCE-Scripting/releases/latest/download/halo-windows-release.zip) |
+| **Gametype Creator (Windows)** | Native Tauri Windows desktop app (`OpenCE-Gametype-Creator-v0.6.1.exe`) + 19 presets + docs | [OpenCE-Gametype-Creator-v0.6.1-windows.zip](https://github.com/SutlabSol/OpenCE-Scripting/releases/latest/download/OpenCE-Gametype-Creator-v0.6.1-windows.zip) |
+| **Gametype Creator (Web PWA)** | Cross-platform static PWA for Windows, macOS, Linux, Android, and iOS browsers | [OpenCE-Gametype-Creator-v0.6.1-web-pwa.zip](https://github.com/SutlabSol/OpenCE-Scripting/releases/latest/download/OpenCE-Gametype-Creator-v0.6.1-web-pwa.zip) |
+| **Studio Presets Pack** | All 19 Lua 5.4 Studio `.toml` bundles for drop-in use on Linux, Android, Web, and Dedicated Servers | [OpenCE-Studio-Gametypes-Pack-v0.6.1.zip](https://github.com/SutlabSol/OpenCE-Scripting/releases/latest/download/OpenCE-Studio-Gametypes-Pack-v0.6.1.zip) |
 | **Checksums** | SHA-256 verification sums for all release archives (`sha256sum -c SHA256SUMS`) | [SHA256SUMS](https://github.com/SutlabSol/OpenCE-Scripting/releases/latest/download/SHA256SUMS) |
 
 GitHub Actions workflows ([`build.yml`](.github/workflows/build.yml), [`gametype-creator.yml`](.github/workflows/gametype-creator.yml)) also build **Linux**, **Android APK**, **Web/WASM**, and **Linux/macOS/Windows Gametype Creator** targets on push.
@@ -376,6 +376,7 @@ The game retains the original look and feel as it did on the Xbox by default. Th
 | V-SYNC, FRAME RATE LIMIT | Wait for the display, or run free up to a frame cap; works with G-Sync and FreeSync | V-sync on |
 | SMOOTH MOTION | A frame for every refresh of the display (60, 120, 240 Hz and more), blended between the game's 30 ticks a second | On |
 | INSTANT AIM | In first person, the view turns the frame the mouse moves, not up to two ticks later | On |
+| MAIN MENU | Custom Edition's menus, or the original Xbox menus (no server browser, internet play or these settings there; Y or Tab on the Xbox main menu switches back) | PC |
 | FOV, VIEWMODEL FOV | Field of view of the view and of the weapon and hands, from 80 to 150 degrees | Stock |
 
 **Image quality**
@@ -384,7 +385,10 @@ The game retains the original look and feel as it did on the Xbox by default. Th
 | --- | --- | --- |
 | ANTI-ALIASING | FXAA, SMAA, MSAA or SSAA | Off, as on the Xbox |
 | TEXTURE FILTERING | Anisotropic filtering, from 2 to 16 - provides sharper floors, walls and terrain at an angle | Off, as on the Xbox |
-| SHADOW RESOLUTION | Object shadows at 128 (the Xbox's), 256, 512 or 1024 pixels | 128 |
+| DYNAMIC LIGHTING | Choose which projectiles, muzzle flashes, shields and vehicles light nearby surfaces under Video Setup → Graphics → Dynamic Lighting | Off |
+| SHADOW MODE | Under Graphics → Shadows on desktop, choose Hard for crisp edges or Soft for filtered edges. Enabled lights can cast shadows across objects and level geometry. The mode takes effect on the next map load | Classic |
+| SHADOW RESOLUTION | Classic object shadows scale up to 1024 pixels. Hard and Soft offer 128, 256, 512, 1024, 2048 or 4096 pixels per side | 128 |
+| SUN SHADOWS, DISTANT SUN SHADOWS | Cast shadows in the direction of the map’s sun. Distant Sun Shadows extends their reach, including when zoomed in | Off |
 | PER-PIXEL LIGHTING | Lights models for each pixel, without the facets of the Xbox's per-vertex lighting | Off |
 | MODEL DETAIL | Keep more model detail at a distance at high resolutions, or always the most detailed | Stock |
 | HDR, HDR DISPLAY | Keeps explosions, plasma and the sun's glare past white and tone maps them; on an HDR monitor, shows them brighter than white | Off |
@@ -539,6 +543,11 @@ OpenCE starts from the decompilation of
 high-res redraws are in [AUTHORS.md](AUTHORS.md). The main contributors are Jonas Volman (@bnunu) and MrBruh (@cybersecurity). Everyone else who has contributed is on the
 [contributors page](https://github.com/OpenCommunityEdition/OpenCE/graphs/contributors).
 
+The high-res HUD (the HIGH-RES HUD setting) is built on the HUD work of
+Aerocatia and Jessie in
+[Halo PC Restored](https://github.com/Aerocatia/halopc-restored); many
+thanks to both of them for it.
+
 ## Licence
 
 OpenCE is free software: you can give it to others and change it under the
@@ -567,6 +576,9 @@ version (`AGPL-3.0-or-later`). It comes with no warranty. The full text is in
   next to them (`port/third_party` — including Lua `5.4.9` under the MIT Licence in [`port/third_party/lua54/LICENSE`](port/third_party/lua54/LICENSE), `port/assets/fonts`,
   `port/assets/icons`, `port/assets/text_filter`). The release downloads and
   the web site's `licenses.txt` carry their notices.
+- **The talking timer's voice** is recorded by Rose on Toast
+  (https://www.instagram.com/NyxFinSharkCat/), under CC BY 4.0
+  (`port/assets/sound/talking_timer`).
 - **Halo is not covered.** The licence covers the work of OpenCE's authors.
   It gives no rights in Halo, its maps or anything else that Microsoft owns.
 

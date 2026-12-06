@@ -317,9 +317,9 @@
       <h1>Host-Side Lua 5.4.9 Scripting, SAPP Migration Layer &amp; Gametype Creator for OpenCE</h1>
       <p>
         Technical brief for the OpenCE development team summarizing a working prototype built on upstream
-        <code>main</code> (<code>f31a6545</code>): sandboxed host-only Lua 5.4.9 execution driven by extended
+        <code>main</code> (<code>cda675c8</code>): sandboxed host-only Lua 5.4.9 execution driven by extended
         <code>gametypes/&lt;name&gt;.toml</code> files, bounded state replication to clients over two new wire
-        messages, a SAPP compatibility layer, multi-platform Web/Android/Linux/Windows support, and a companion Gametype Creator (<code>v0.6.0</code>)
+        messages, a SAPP compatibility layer, multi-platform Web/Android/Linux/Windows support, and a companion Gametype Creator (<code>v0.6.1</code>)
         shipping with 19 playable presets and 12 no-code mutator bricks — with zero custom maps required.
       </p>
       <div class="metrics">
@@ -457,7 +457,7 @@ end)</pre>
         <span class="tag tag-info">Clean Separation Under port/</span>
       </h2>
       <p class="sec-sub">
-        Exact breakdown against upstream <code>OpenCommunityEdition/OpenCE:main</code> (<code>f31a6545</code>) for reviewer scoping.
+        Exact breakdown against upstream <code>OpenCommunityEdition/OpenCE:main</code> (<code>cda675c8</code>) for reviewer scoping.
       </p>
 
       <div class="grid-2">
@@ -507,7 +507,7 @@ end)</pre>
     <!-- 4. Companion Gametype Creator, Mutators & Presets -->
     <section id="creator" class="card">
       <h2>
-        <span>4. Companion Gametype Creator (v0.6.0) — Cross-Platform Studio &amp; 19 Presets</span>
+        <span>4. Companion Gametype Creator (v0.6.1) — Cross-Platform Studio &amp; 19 Presets</span>
         <span class="tag tag-ok">No-Code + Hybrid + Lua Studio</span>
       </h2>
       <p class="sec-sub">
@@ -531,7 +531,7 @@ end)</pre>
         <span class="tag tag-ok">Verified Locally (Windows x86 + C Parsers + Lua 5.4.9)</span>
       </h2>
       <p class="sec-sub">
-        Results directly observed on <code>OpenCE</code> (upstream <code>f31a6545</code>) and Creator <code>v0.6.0</code> (Linux/Android/Web runtime compilation executes via GitHub Actions CI).
+        Results directly observed on <code>OpenCE</code> (upstream <code>cda675c8</code>) and Creator <code>v0.6.1</code> (Linux/Android/Web runtime compilation executes via GitHub Actions CI).
       </p>
       <table>
         <thead><tr><th>Check</th><th>Scope</th><th>Observed Result</th></tr></thead>
@@ -552,8 +552,8 @@ end)</pre>
             <td><span class="tag tag-ok">20/20 &middot; SEC PASS</span> Zero script errors; coroutine removal, 4096-byte string limit, and sticky watchdog verified.</td>
           </tr>
           <tr>
-            <td>Gametype Creator <code>v0.6.0</code> &amp; Web/Server Tests</td>
-            <td><code>tsc --noEmit</code>, <code>scripts/test_core.ts</code>, Vite build, Tauri <code>OpenCE-Gametype-Creator-v0.6.0.exe</code>, <code>port/web/tests/*.test.js</code>, and <code>tools/server_ui_tests/</code></td>
+            <td>Gametype Creator <code>v0.6.1</code> &amp; Web/Server Tests</td>
+            <td><code>tsc --noEmit</code>, <code>scripts/test_core.ts</code>, Vite build, Tauri <code>OpenCE-Gametype-Creator-v0.6.1.exe</code>, <code>port/web/tests/*.test.js</code>, and <code>tools/server_ui_tests/</code></td>
             <td><span class="tag tag-ok">PASS</span> Embedded Vite bundle verified; all 19 presets exported to <code>deploy/studio_gametypes/</code>; web &amp; server UI tests green.</td>
           </tr>
         </tbody>
@@ -703,13 +703,13 @@ end)</pre>
     const RFC_MARKDOWN = [
       "## RFC: Host-Authoritative Lua 5.4.9 Gametype Scripting + SAPP Migration Layer + Companion Creator",
       "",
-      "Built as a working prototype atop OpenCE `main` (`f31a6545`) to enable custom modes (Prop Hunt, Freeze Tag, Smash Knockback, CS:GO Economy/S&D, Battle Royale, Squad Classes, Gun Game, etc.) as shareable `.toml` files with **zero custom maps** and **zero client script execution**.",
+      "Built as a working prototype atop OpenCE `main` (`cda675c8`) to enable custom modes (Prop Hunt, Freeze Tag, Smash Knockback, CS:GO Economy/S&D, Battle Royale, Squad Classes, Gun Game, etc.) as shareable `.toml` files with **zero custom maps** and **zero client script execution**.",
       "",
       "### Architecture & Security",
       "- **Host-only sandboxed execution:** Vendored PUC-Rio Lua `5.4.9` (MIT, `port/third_party/lua54/`) runs strictly on the match host / dedicated server (`studio_lua.c`). `liolib`, `loslib`, `loadlib`, `ldblib`, `coroutine`, `dofile`, `loadfile`, `load`, and `collectgarbage` are omitted/stripped, with a 4 MiB allocator cap, sticky 150k-instruction watchdog (immune to nested `pcall`), 4096-byte string pattern limits, owned-object delete tracking, muted-player chat gating, and owner `port_config.c` controls (`server.lua_scripts`, `server.lua_allow_script_file`, `server.lua_allow_storage`).",
       "- **Bounded replication (`network_studio_fx.c`):** Clients receive only validated state via `_distributed_message_studio_entity = 108` and `_distributed_message_studio_fx = 109` (strict NUL/ASCII HUD copy, `nav_type` + coordinate finite checks, tick/flash clamps, Forge prop recreation rate cap, up to 24 Forge props, 24 HUD slots, 8 navpoints, sounds, flashes).",
       "- **Minimal `source/` touch:** 9 decompiled files touched (`+106/-23` lines total), marked with `port:` comments (`director.c`, `game_engine.c`, `game_engine_slayer.c`, `damage.c`, `objects.c`, `collision_models.c`, `collisions.c`, `render_objects.c`, `units.c`). Zero tag injection and zero per-map hacks.",
-      "- **SAPP compatibility:** Built-in prelude maps `OnScriptLoad`, `cb.*` callbacks, `say_all`, `player_present`, `player_alive`, `get_var`, and `sapp_timer`; companion Creator `v0.6.0` includes a SAPP auto-translator (converting legacy Halo PC RAM offsets into portable `StudioPlayer` calls) alongside 12 no-code Mutator Bricks, Web/Android importers, and 19 playable presets.",
+      "- **SAPP compatibility:** Built-in prelude maps `OnScriptLoad`, `cb.*` callbacks, `say_all`, `player_present`, `player_alive`, `get_var`, and `sapp_timer`; companion Creator `v0.6.1` includes a SAPP auto-translator (converting legacy Halo PC RAM offsets into portable `StudioPlayer` calls) alongside 12 no-code Mutator Bricks, Web/Android importers, and 19 playable presets.",
       "",
       "### Verification So Far",
       "- Windows x86 build passes `tools/network_format.py`, `tools/test_checkpoint_epoch.py`, and `halo.exe --version` (`OpenCE build-0`, Net v44).",

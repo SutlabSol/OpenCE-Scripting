@@ -37,10 +37,24 @@ OpenCE Studio gametypes (-std=gnu89).
 #include "../src/studio_runtime.h"
 
 #include <ctype.h>
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* port/linux/game/*.c compiles with -std=gnu89 -D__STRICT_ANSI__, whereas
+port/third_party/lua54/*.c compiles with -std=gnu99 where <limits.h> defines
+LLONG_MAX and selects 64-bit long long for lua_Integer; match that ABI. */
+#ifndef LLONG_MAX
+#define LLONG_MAX 9223372036854775807LL
+#endif
+#ifndef LLONG_MIN
+#define LLONG_MIN (-LLONG_MAX - 1LL)
+#endif
+#ifndef ULLONG_MAX
+#define ULLONG_MAX 18446744073709551615ULL
+#endif
 
 #include "lua.h"
 #include "lualib.h"
