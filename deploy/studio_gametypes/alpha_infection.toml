@@ -1,0 +1,116 @@
+# OpenCE Lua 5.4 Studio Gametype Bundle (Network v44 Compatible)
+# Drop into gametypes/ or push via PUT /api/gametypes/alpha_infection
+base = "infection"
+name = "Alpha Inf"
+
+[universal]
+teams = true
+score_to_win = 50
+lives = 0
+respawn_time = 5
+respawn_time_growth = 0
+suicide_penalty = 0
+health = 100
+weapon_set = "normal"
+vehicle_set = "default"
+radar = true
+friend_indicators = true
+infinite_grenades = false
+no_shields = false
+invisible = false
+vehicle_riding = true
+odd_man_out = true
+generic_equipment = false
+
+[options]
+time_limit = 15
+friendly_fire = "off"
+friendly_fire_penalty = 0
+vehicle_respawn_time = 30
+auto_team_balance = true
+radar_players = "all"
+team_vehicles = "gametype"
+loadout = "custom"
+primary_weapon = "assault_rifle"
+secondary_weapon = "pistol"
+no_map_weapons = false
+hardcore = false
+force_team_spawns = false
+
+[slayer]
+no_death_bonus = false
+no_kill_penalty = false
+kill_in_order = false
+
+[studio]
+description = "Strong Alpha Zombies ([Q] leap impulse), automatic infection conversions, and buffed Last Man Standing survivor."
+author = "OpenCE Studio"
+sapp_compat = false
+
+[script]
+lua = '''
+-- Alpha Infection + Last Man Standing
+local seeded = false
+local round_ending = false
+local function apply_loadout(pl)
+  pl.data.role = pl.data.role or 'survivor'
+  local role = pl.data.role
+  pl:strip_weapons()
+  if role == 'alpha' then
+    pl:set_team(1); pl:set_scale(1.18); pl:set_speed(1.38); pl:set_max_vitality(1.8, 0.5)
+    pl:give_weapon('oddball_skull', { slot=2 }); pl:hud_text('ALPHA ZOMBIE | [Q] Leap')
+  elseif role == 'infected' then
+    pl:set_team(1); pl:set_scale(1.0); pl:set_speed(1.25); pl:set_max_vitality(1.0, 0.0)
+    pl:give_weapon('oddball_skull', { slot=2 }); pl:hud_text('INFECTED | Hunt Survivors!')
+  elseif role == 'lms' then
+    pl:set_team(0); pl:set_scale(1.05); pl:set_speed(1.15); pl:set_max_vitality(1.5, 2.0)
+    pl:give_weapon('shotgun', { slot=2 }); pl:give_weapon('rocket_launcher', { slot=0 })
+    pl:set_nav_target(true); pl:hud_text('LAST MAN STANDING!')
+  else
+    pl:set_team(0); pl:set_scale(1.0); pl:set_speed(1.0); pl:set_max_vitality(1.0, 1.0)
+    pl:give_weapon('shotgun', { slot=2 }); pl:give_weapon('pistol', { slot=0 })
+  end
+end
+local function seed_infection()
+  seeded = false; round_ending = false
+  for _, p in ipairs(world.players()) do p.data.role = 'survivor'; apply_loadout(p) end
+  timer.after(8.0, function()
+    local list = world.players()
+    if #list >= 2 and not seeded then
+      seeded = true
+      local alpha = list[math.random(1, #list)]
+      alpha.data.role = 'alpha'; apply_loadout(alpha)
+      match.broadcast(alpha.name .. ' is the ALPHA ZOMBIE!')
+    end
+  end)
+end
+studio.on('match_start', seed_infection)
+studio.on('player_join', function(pl) pl.data.role = pl.data.role or 'survivor' end)
+studio.on('player_spawn', apply_loadout)
+studio.on('input_edge', function(pl, key)
+  if key == 'flashlight' and pl.data.role == 'alpha' and pl:alive() and pl:cooldown('leap', 5.0) then
+    local dx, dy = pl:aim_dir(); pl:add_vel((dx or 0)*0.36, (dy or 0)*0.36, 0.25)
+  end
+end)
+studio.on('kill', function(k, v)
+  if not seeded or round_ending or not v then return end
+  if (v.data.role or 'survivor') == 'survivor' or v.data.role == 'lms' then
+    v.data.role = 'infected'; v:set_team(1); match.broadcast(v.name .. ' was INFECTED!')
+    local surv = {}
+    for _, p in ipairs(world.players()) do
+      local r = p.data.role or 'survivor'
+      if r == 'survivor' or r == 'lms' then table.insert(surv, p) end
+    end
+    if #surv == 1 and surv[1].data.role ~= 'lms' then
+      surv[1].data.role = 'lms'; apply_loadout(surv[1])
+      match.broadcast(surv[1].name .. ' is the LAST MAN STANDING!')
+    elseif #surv == 0 then
+      round_ending = true
+      match.end_round(1, 'All Survivors Infected')
+      timer.after(1.5, seed_infection)
+    end
+  end
+end)
+'''
+
+# @studio-state: eyJtZXRhIjp7ImlkIjoiYWxwaGFfaW5mZWN0aW9uIiwibmFtZSI6IkFscGhhIEluZiIsImF1dGhvciI6Ik9wZW5DRSBTdHVkaW8iLCJ2ZXJzaW9uIjoiMS4wLjAiLCJkZXNjcmlwdGlvbiI6IlN0cm9uZyBBbHBoYSBab21iaWVzIChbUV0gbGVhcCBpbXB1bHNlKSwgYXV0b21hdGljIGluZmVjdGlvbiBjb252ZXJzaW9ucywgYW5kIGJ1ZmZlZCBMYXN0IE1hbiBTdGFuZGluZyBzdXJ2aXZvci4iLCJ0YWdzIjpbImluZmVjdGlvbiIsInpvbWJpZXMiLCJzdXJ2aXZhbCJdfSwidGFyZ2V0IjoibXAiLCJiYXNlIjoiaW5mZWN0aW9uIiwidW5pdmVyc2FsIjp7InRlYW1zIjp0cnVlLCJzY29yZVRvV2luIjo1MCwibGl2ZXMiOjAsInJlc3Bhd25UaW1lIjo1LCJyZXNwYXduVGltZUdyb3d0aCI6MCwic3VpY2lkZVBlbmFsdHkiOjAsImhlYWx0aCI6MTAwLCJ3ZWFwb25TZXQiOiJub3JtYWwiLCJ2ZWhpY2xlU2V0IjoiZGVmYXVsdCIsInJhZGFyIjp0cnVlLCJmcmllbmRJbmRpY2F0b3JzIjp0cnVlLCJpbmZpbml0ZUdyZW5hZGVzIjpmYWxzZSwibm9TaGllbGRzIjpmYWxzZSwiYWx3YXlzSW52aXNpYmxlIjpmYWxzZSwidmVoaWNsZVJpZGluZyI6dHJ1ZSwib2RkTWFuT3V0Ijp0cnVlLCJnZW5lcmljRXF1aXBtZW50IjpmYWxzZX0sIm9wdGlvbnMiOnsidGltZUxpbWl0IjoxNSwiZnJpZW5kbHlGaXJlIjoib2ZmIiwiZnJpZW5kbHlGaXJlUGVuYWx0eSI6MCwidmVoaWNsZVJlc3Bhd25UaW1lIjozMCwiYXV0b1RlYW1CYWxhbmNlIjp0cnVlLCJyYWRhclBsYXllcnMiOiJhbGwiLCJsb2Fkb3V0IjoiY3VzdG9tIiwicHJpbWFyeVdlYXBvbiI6ImFzc2F1bHRfcmlmbGUiLCJzZWNvbmRhcnlXZWFwb24iOiJwaXN0b2wiLCJub01hcFdlYXBvbnMiOmZhbHNlLCJoYXJkY29yZSI6ZmFsc2UsImZvcmNlVGVhbVNwYXducyI6ZmFsc2UsInRlYW1WZWhpY2xlcyI6ImdhbWV0eXBlIn0sImNoZWF0cyI6eyJzdGFydGluZ0NsaXAiOi0xLCJzdGFydGluZ1Jlc2VydmUiOi0xLCJpbmZpbml0ZUFtbW8iOmZhbHNlLCJib3R0b21sZXNzQ2xpcCI6ZmFsc2UsIm5vRmFsbERhbWFnZSI6ZmFsc2UsInJlZmxleGl2ZURhbWFnZSI6ZmFsc2UsImhlYWRzaG90SW5zdGFraWxsIjpmYWxzZX0sImVuZ2luZSI6eyJzbGF5ZXIiOnsibm9EZWF0aEJvbnVzIjpmYWxzZSwibm9LaWxsUGVuYWx0eSI6ZmFsc2UsImtpbGxJbk9yZGVyIjpmYWxzZX0sImN0ZiI6eyJhc3NhdWx0IjpmYWxzZSwicmVzZXRPbkNhcHR1cmUiOmZhbHNlLCJmbGFnTXVzdFJlc2V0IjpmYWxzZSwiZmxhZ0F0SG9tZVRvU2NvcmUiOnRydWUsInNpbmdsZUZsYWdUaW1lIjoxODAsImtpbGxzU2NvcmUiOmZhbHNlLCJwb2ludHNQZXJDYXB0dXJlIjo1fSwia2luZyI6eyJtb3ZpbmdIaWxsIjpmYWxzZSwibXVsdGlIaWxsIjoxfSwib2RkYmFsbCI6eyJyYW5kb21TdGFydCI6dHJ1ZSwiYmFsbFNwYXduRGVsYXkiOnRydWUsInNwZWVkV2l0aEJhbGwiOiJub3JtYWwiLCJ0cmFpdFdpdGhCYWxsIjoibm9uZSIsInRyYWl0V2l0aG91dEJhbGwiOiJub25lIiwiYmFsbFNwYXduQ291bnQiOjF9LCJyYWNlIjp7InJhY2VUeXBlIjoibm9ybWFsIiwidGVhbVNjb3JpbmciOiJtaW5pbXVtIn19LCJyb2xlQXNzaWdubWVudCI6InNpbmdsZSIsImp1Z2dlcm5hdXRSb2xlIjoiIiwicm9sZXMiOlt7ImlkIjoic3RhbmRhcmQiLCJsYWJlbCI6IlNwYXJ0YW4iLCJjaGF0Q29tbWFuZCI6IiFjbGFzcyBzdGFuZGFyZCIsImlzRGVmYXVsdCI6dHJ1ZSwic3BlZWQiOjEsIm1heFNoaWVsZHMiOjEsImhlYWx0aCI6MSwiYWN0aXZlQ2FtbyI6MCwiZGFtYWdlTXVsdCI6MSwibWVsZWVNdWx0IjoxLCJwcmltYXJ5V2VhcG9uIjoiYXNzYXVsdF9yaWZsZSIsInNlY29uZGFyeVdlYXBvbiI6InBpc3RvbCIsImZyYWdHcmVuYWRlcyI6MiwicGxhc21hR3JlbmFkZXMiOjAsInN0YXJ0aW5nQ2xpcCI6LTEsInN0YXJ0aW5nUmVzZXJ2ZSI6LTEsImhlYWRzaG90SW5zdGFraWxsIjpmYWxzZSwidGFyZ2V0TmF2cG9pbnQiOmZhbHNlLCJhbGxvd1ZlaGljbGVzIjp0cnVlLCJhbGxvd1BpY2t1cHMiOnRydWUsImFybW9yQ29sb3IiOiIjMjg5NmZmIn1dLCJzaG9wIjpbXSwicmVtYXBzIjpbXSwiem9uZXMiOltdLCJmb3JnZVByb3BzIjpbXSwidHJpZ2dlcnMiOltdLCJtdXRhdG9ycyI6W3siaWQiOiJncmFwcGxlX2hvb2siLCJlbmFibGVkIjpmYWxzZSwicGFyYW1zIjp7InJhbmdlIjoyNCwicHVsbFNwZWVkIjowLjQ1LCJjb29sZG93biI6My41fX0seyJpZCI6ImRvdWJsZV9qdW1wIiwiZW5hYmxlZCI6ZmFsc2UsInBhcmFtcyI6eyJib29zdFoiOjAuMjQsImZvcndhcmRQdXNoIjowLjE2LCJjb29sZG93biI6Mi41fX0seyJpZCI6InNocmlua2luZ19zdG9ybSIsImVuYWJsZWQiOmZhbHNlLCJwYXJhbXMiOnsic3RhcnRSYWRpdXMiOjY1LCJtaW5SYWRpdXMiOjgsInNocmlua1BlclNlYyI6MC40NSwiZHBzIjowLjE4fX0seyJpZCI6InZhbXBpcmljX2tpbGxzIiwiZW5hYmxlZCI6ZmFsc2UsInBhcmFtcyI6eyJzaGllbGRSZXN0b3JlIjowLjYsImhlYWx0aFJlc3RvcmUiOjAuNH19LHsiaWQiOiJoZWFkc2hvdF9ib251cyIsImVuYWJsZWQiOmZhbHNlLCJwYXJhbXMiOnsiZW5hYmxlZEdsb2JhbCI6dHJ1ZX19LHsiaWQiOiJraWxsc3RyZWFrX2Ryb3BzIiwiZW5hYmxlZCI6ZmFsc2UsInBhcmFtcyI6eyJzdHJlYWtSZXEiOjMsInJld2FyZFRhZyI6Im92ZXJzaGllbGQifX0seyJpZCI6InNjYWxlX21hZG5lc3MiLCJlbmFibGVkIjpmYWxzZSwicGFyYW1zIjp7ImJhc2VTY2FsZSI6MC42NSwic2NhbGVQZXJLaWxsIjowLjEyLCJtYXhTY2FsZSI6MS42NX19LHsiaWQiOiJsb3dfZ3Jhdml0eSIsImVuYWJsZWQiOmZhbHNlLCJwYXJhbXMiOnsiZ3Jhdml0eU11bHQiOjAuNDIsIm5vRmFsbERhbWFnZSI6dHJ1ZX19LHsiaWQiOiJzbWFzaF9rbm9ja2JhY2siLCJlbmFibGVkIjpmYWxzZSwicGFyYW1zIjp7ImltcHVsc2VTdHJlbmd0aCI6MC4yOH19LHsiaWQiOiJzcGF3bl9wcm90ZWN0aW9uIiwiZW5hYmxlZCI6ZmFsc2UsInBhcmFtcyI6eyJzZWNvbmRzIjozfX0seyJpZCI6ImZvcmdlX2NvdmVyX3BhY2siLCJlbmFibGVkIjpmYWxzZSwicGFyYW1zIjp7InNwcmVhZCI6NS41LCJzY2FsZSI6MX19LHsiaWQiOiJ0aGlyZF9wZXJzb25fY2FtIiwiZW5hYmxlZCI6ZmFsc2UsInBhcmFtcyI6eyJkZWZhdWx0VGhpcmRQZXJzb24iOnRydWV9fV0sInNjcmlwdCI6eyJtb2RlIjoiY3VzdG9tIiwiY3VzdG9tTHVhIjoiLS0gQWxwaGEgSW5mZWN0aW9uICsgTGFzdCBNYW4gU3RhbmRpbmdcbmxvY2FsIHNlZWRlZCA9IGZhbHNlXG5sb2NhbCByb3VuZF9lbmRpbmcgPSBmYWxzZVxubG9jYWwgZnVuY3Rpb24gYXBwbHlfbG9hZG91dChwbClcbiAgcGwuZGF0YS5yb2xlID0gcGwuZGF0YS5yb2xlIG9yICdzdXJ2aXZvcidcbiAgbG9jYWwgcm9sZSA9IHBsLmRhdGEucm9sZVxuICBwbDpzdHJpcF93ZWFwb25zKClcbiAgaWYgcm9sZSA9PSAnYWxwaGEnIHRoZW5cbiAgICBwbDpzZXRfdGVhbSgxKTsgcGw6c2V0X3NjYWxlKDEuMTgpOyBwbDpzZXRfc3BlZWQoMS4zOCk7IHBsOnNldF9tYXhfdml0YWxpdHkoMS44LCAwLjUpXG4gICAgcGw6Z2l2ZV93ZWFwb24oJ29kZGJhbGxfc2t1bGwnLCB7IHNsb3Q9MiB9KTsgcGw6aHVkX3RleHQoJ0FMUEhBIFpPTUJJRSB8IFtRXSBMZWFwJylcbiAgZWxzZWlmIHJvbGUgPT0gJ2luZmVjdGVkJyB0aGVuXG4gICAgcGw6c2V0X3RlYW0oMSk7IHBsOnNldF9zY2FsZSgxLjApOyBwbDpzZXRfc3BlZWQoMS4yNSk7IHBsOnNldF9tYXhfdml0YWxpdHkoMS4wLCAwLjApXG4gICAgcGw6Z2l2ZV93ZWFwb24oJ29kZGJhbGxfc2t1bGwnLCB7IHNsb3Q9MiB9KTsgcGw6aHVkX3RleHQoJ0lORkVDVEVEIHwgSHVudCBTdXJ2aXZvcnMhJylcbiAgZWxzZWlmIHJvbGUgPT0gJ2xtcycgdGhlblxuICAgIHBsOnNldF90ZWFtKDApOyBwbDpzZXRfc2NhbGUoMS4wNSk7IHBsOnNldF9zcGVlZCgxLjE1KTsgcGw6c2V0X21heF92aXRhbGl0eSgxLjUsIDIuMClcbiAgICBwbDpnaXZlX3dlYXBvbignc2hvdGd1bicsIHsgc2xvdD0yIH0pOyBwbDpnaXZlX3dlYXBvbigncm9ja2V0X2xhdW5jaGVyJywgeyBzbG90PTAgfSlcbiAgICBwbDpzZXRfbmF2X3RhcmdldCh0cnVlKTsgcGw6aHVkX3RleHQoJ0xBU1QgTUFOIFNUQU5ESU5HIScpXG4gIGVsc2VcbiAgICBwbDpzZXRfdGVhbSgwKTsgcGw6c2V0X3NjYWxlKDEuMCk7IHBsOnNldF9zcGVlZCgxLjApOyBwbDpzZXRfbWF4X3ZpdGFsaXR5KDEuMCwgMS4wKVxuICAgIHBsOmdpdmVfd2VhcG9uKCdzaG90Z3VuJywgeyBzbG90PTIgfSk7IHBsOmdpdmVfd2VhcG9uKCdwaXN0b2wnLCB7IHNsb3Q9MCB9KVxuICBlbmRcbmVuZFxubG9jYWwgZnVuY3Rpb24gc2VlZF9pbmZlY3Rpb24oKVxuICBzZWVkZWQgPSBmYWxzZTsgcm91bmRfZW5kaW5nID0gZmFsc2VcbiAgZm9yIF8sIHAgaW4gaXBhaXJzKHdvcmxkLnBsYXllcnMoKSkgZG8gcC5kYXRhLnJvbGUgPSAnc3Vydml2b3InOyBhcHBseV9sb2Fkb3V0KHApIGVuZFxuICB0aW1lci5hZnRlcig4LjAsIGZ1bmN0aW9uKClcbiAgICBsb2NhbCBsaXN0ID0gd29ybGQucGxheWVycygpXG4gICAgaWYgI2xpc3QgPj0gMiBhbmQgbm90IHNlZWRlZCB0aGVuXG4gICAgICBzZWVkZWQgPSB0cnVlXG4gICAgICBsb2NhbCBhbHBoYSA9IGxpc3RbbWF0aC5yYW5kb20oMSwgI2xpc3QpXVxuICAgICAgYWxwaGEuZGF0YS5yb2xlID0gJ2FscGhhJzsgYXBwbHlfbG9hZG91dChhbHBoYSlcbiAgICAgIG1hdGNoLmJyb2FkY2FzdChhbHBoYS5uYW1lIC4uICcgaXMgdGhlIEFMUEhBIFpPTUJJRSEnKVxuICAgIGVuZFxuICBlbmQpXG5lbmRcbnN0dWRpby5vbignbWF0Y2hfc3RhcnQnLCBzZWVkX2luZmVjdGlvbilcbnN0dWRpby5vbigncGxheWVyX2pvaW4nLCBmdW5jdGlvbihwbCkgcGwuZGF0YS5yb2xlID0gcGwuZGF0YS5yb2xlIG9yICdzdXJ2aXZvcicgZW5kKVxuc3R1ZGlvLm9uKCdwbGF5ZXJfc3Bhd24nLCBhcHBseV9sb2Fkb3V0KVxuc3R1ZGlvLm9uKCdpbnB1dF9lZGdlJywgZnVuY3Rpb24ocGwsIGtleSlcbiAgaWYga2V5ID09ICdmbGFzaGxpZ2h0JyBhbmQgcGwuZGF0YS5yb2xlID09ICdhbHBoYScgYW5kIHBsOmFsaXZlKCkgYW5kIHBsOmNvb2xkb3duKCdsZWFwJywgNS4wKSB0aGVuXG4gICAgbG9jYWwgZHgsIGR5ID0gcGw6YWltX2RpcigpOyBwbDphZGRfdmVsKChkeCBvciAwKSowLjM2LCAoZHkgb3IgMCkqMC4zNiwgMC4yNSlcbiAgZW5kXG5lbmQpXG5zdHVkaW8ub24oJ2tpbGwnLCBmdW5jdGlvbihrLCB2KVxuICBpZiBub3Qgc2VlZGVkIG9yIHJvdW5kX2VuZGluZyBvciBub3QgdiB0aGVuIHJldHVybiBlbmRcbiAgaWYgKHYuZGF0YS5yb2xlIG9yICdzdXJ2aXZvcicpID09ICdzdXJ2aXZvcicgb3Igdi5kYXRhLnJvbGUgPT0gJ2xtcycgdGhlblxuICAgIHYuZGF0YS5yb2xlID0gJ2luZmVjdGVkJzsgdjpzZXRfdGVhbSgxKTsgbWF0Y2guYnJvYWRjYXN0KHYubmFtZSAuLiAnIHdhcyBJTkZFQ1RFRCEnKVxuICAgIGxvY2FsIHN1cnYgPSB7fVxuICAgIGZvciBfLCBwIGluIGlwYWlycyh3b3JsZC5wbGF5ZXJzKCkpIGRvXG4gICAgICBsb2NhbCByID0gcC5kYXRhLnJvbGUgb3IgJ3N1cnZpdm9yJ1xuICAgICAgaWYgciA9PSAnc3Vydml2b3InIG9yIHIgPT0gJ2xtcycgdGhlbiB0YWJsZS5pbnNlcnQoc3VydiwgcCkgZW5kXG4gICAgZW5kXG4gICAgaWYgI3N1cnYgPT0gMSBhbmQgc3VydlsxXS5kYXRhLnJvbGUgfj0gJ2xtcycgdGhlblxuICAgICAgc3VydlsxXS5kYXRhLnJvbGUgPSAnbG1zJzsgYXBwbHlfbG9hZG91dChzdXJ2WzFdKVxuICAgICAgbWF0Y2guYnJvYWRjYXN0KHN1cnZbMV0ubmFtZSAuLiAnIGlzIHRoZSBMQVNUIE1BTiBTVEFORElORyEnKVxuICAgIGVsc2VpZiAjc3VydiA9PSAwIHRoZW5cbiAgICAgIHJvdW5kX2VuZGluZyA9IHRydWVcbiAgICAgIG1hdGNoLmVuZF9yb3VuZCgxLCAnQWxsIFN1cnZpdm9ycyBJbmZlY3RlZCcpXG4gICAgICB0aW1lci5hZnRlcigxLjUsIHNlZWRfaW5mZWN0aW9uKVxuICAgIGVuZFxuICBlbmRcbmVuZClcbiIsInNhcHBDb21wYXQiOmZhbHNlLCJzY3JpcHRGaWxlIjoiIn19

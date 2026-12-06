@@ -115,6 +115,14 @@ GAME_FLAGS = [
 
 # the TOML parser the platform layer reads config.toml with (port_config.c)
 TOML_DIR = Path("port/third_party/tomlc17")
+LUA_DIR = Path("port/third_party/lua54")
+LUA_SOURCES = (
+    "lapi.c", "lcode.c", "lctype.c", "ldebug.c", "ldo.c", "ldump.c",
+    "lfunc.c", "lgc.c", "llex.c", "lmem.c", "lobject.c", "lopcodes.c",
+    "lparser.c", "lstate.c", "lstring.c", "ltable.c", "ltm.c", "lundump.c",
+    "lvm.c", "lzio.c", "lauxlib.c", "lbaselib.c",
+    "lmathlib.c", "lstrlib.c", "ltablib.c", "lutf8lib.c",
+)
 EXPAT_DIR = Path("port/third_party/expat")
 EXPAT_SOURCES = ("xmlparse.c", "xmlrole.c", "xmltok.c")
 KCP_DIR = Path("port/third_party/kcp")
@@ -570,6 +578,7 @@ def generate_linux_build(n: Writer, sln: Any) -> None:
             # the headers of the port's own game units (port/linux/game), for
             # the game sources that call them
             f"-iquote {Path(config['game_sources'])}",
+            f"-I{LUA_DIR}",
             game_defines_and_includes(config),
             sdk_flags,
         ])
@@ -658,6 +667,9 @@ def generate_linux_build(n: Writer, sln: Any) -> None:
         # (port/include/halo_math.h)
         for source in musl_math_sources():
             add_object(source, musl_math_cflags(abi))
+        # sandboxed Lua 5.4 scripting runtime (port/third_party/lua54; studio_lua.c)
+        for name in LUA_SOURCES:
+            add_object(LUA_DIR / name, " ".join([abi, "-std=gnu99", "-w"]))
 
         n.build(
             outputs=output,

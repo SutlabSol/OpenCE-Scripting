@@ -48,8 +48,10 @@ public class LauncherActivity extends Activity {
         dataRoot = getExternalFilesDir(null);
         // created by the app, so that files pushed into it with adb stay
         // readable (a directory adb creates there belongs to the shell user)
-        if (dataRoot != null)
+        if (dataRoot != null) {
             new File(dataRoot, "maps").mkdirs();
+            new File(dataRoot, "gametypes").mkdirs();
+        }
         passOnHardwareId();
         passOnInvite(getIntent());
         if (haveData()) {
@@ -156,6 +158,10 @@ public class LauncherActivity extends Activity {
         mccImport.setText("Import MCC maps");
         mccImport.setOnClickListener(v -> startActivity(new Intent(this, MccImportActivity.class)));
         layout.addView(mccImport);
+        Button gametypeImport = new Button(this);
+        gametypeImport.setText("Import Studio gametypes");
+        gametypeImport.setOnClickListener(v -> startActivity(new Intent(this, GametypeImportActivity.class)));
+        layout.addView(gametypeImport);
         pick.setText("Choose disc image");
         pick.setOnClickListener(v -> {
             // (disc images have no MIME type of their own: any file, checked

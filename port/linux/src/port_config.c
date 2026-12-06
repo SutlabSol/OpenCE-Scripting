@@ -933,6 +933,16 @@ static const struct config_setting config_settings[] =
 		_platform_server,
 		"With no playable rotation entry, play bloodgulch:slayer rather than\n"
 		"stop (exit code 3)." },
+	{ "server.lua_scripts", _config_boolean, "true", "HALO_SERVER_LUA_SCRIPTS", _environment_value, _platform_all,
+		"Run sandboxed Lua 5.4 scripts embedded in gametypes/*.toml Studio files\n"
+		"on the match host or dedicated server (false disables Studio Lua VMs)." },
+	{ "server.lua_allow_script_file", _config_boolean, "false", "HALO_SERVER_LUA_SCRIPT_FILE", _environment_value,
+		_platform_all,
+		"Allow [studio].script_file / [script].file to read external .lua files\n"
+		"from gametypes/ (false permits inline [script] lua blocks only)." },
+	{ "server.lua_allow_storage", _config_boolean, "true", "HALO_SERVER_LUA_STORAGE", _environment_value, _platform_all,
+		"Allow Lua 5.4 Studio gametypes to persist namespaced key/value entries\n"
+		"via storage.get / storage.set." },
 	{ "server.lobby_seconds", _config_integer, "15", "HALO_SERVER_LOBBY_SECONDS", _environment_value,
 		_platform_server,
 		"Seconds the lobby counts down once min_players are in (0 to 300; 0\n"

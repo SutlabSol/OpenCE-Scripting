@@ -54,6 +54,33 @@ static int gametype_value_text(toml_datum_t datum, char *text, int size)
 	}
 }
 
+int server_gametype_script_path_valid(const char *rel)
+{
+	size_t len, i;
+
+	if (!rel || !rel[0])
+		return 0;
+	len = strlen(rel);
+	if (len < 5 || len >= 120)
+		return 0;
+	if (rel[0] == '/' || rel[len - 1] == '/' || strstr(rel, "..") || strstr(rel, "//"))
+		return 0;
+	for (i = 0; i < len; i++)
+	{
+		unsigned char c = (unsigned char)rel[i];
+		if (!(isalnum(c) || c == '_' || c == '-' || c == '.' || c == '/'))
+			return 0;
+	}
+	if (tolower((unsigned char)rel[len - 4]) != '.' ||
+		tolower((unsigned char)rel[len - 3]) != 'l' ||
+		tolower((unsigned char)rel[len - 2]) != 'u' ||
+		tolower((unsigned char)rel[len - 1]) != 'a')
+	{
+		return 0;
+	}
+	return 1;
+}
+
 static int gametype_error(struct server_gametype_file *file, int line, const char *format, const char *a,
 	const char *b)
 {
@@ -70,7 +97,7 @@ int server_gametype_file_parse(const char *text, int length, struct server_gamet
 
 	memset(file, 0, sizeof(*file));
 	if (length > SERVER_GAMETYPE_FILE_MAXIMUM_SIZE)
-		return gametype_error(file, 0, "the file is larger than %s%s", "64 KB", "");
+		return gametype_error(file, 0, "the file is larger than %s%s", "256 KB", "");
 	result = toml_parse(text, length);
 	if (!result.ok)
 	{
@@ -130,6 +157,80 @@ int server_gametype_file_parse(const char *text, int length, struct server_gamet
 				ok = gametype_error(file, value.lineno,
 					"%s is not base or name (a rule goes in its table: [universal], [options], [%s])", key,
 					"ctf] ... [race");
+			}
+			continue;
+		}
+		if (!strcmp(key, "studio"))
+		{
+			int sub;
+
+			file->is_studio = 1;
+			for (sub = 0; sub < value.u.tab.size; sub++)
+			{
+				const char *sub_key = value.u.tab.key[sub];
+				toml_datum_t sub_val = value.u.tab.value[sub];
+
+				if (!strcmp(sub_key, "description") && sub_val.type == TOML_STRING)
+				{
+					snprintf(file->studio_description, sizeof(file->studio_description), "%s", sub_val.u.s);
+				}
+				else if (!strcmp(sub_key, "author") && sub_val.type == TOML_STRING)
+				{
+					/* validated optional metadata */
+				}
+				else if (!strcmp(sub_key, "script_file") && sub_val.type == TOML_STRING)
+				{
+					if (sub_val.u.s[0] && !server_gametype_script_path_valid(sub_val.u.s))
+					{
+						ok = gametype_error(file, sub_val.lineno,
+							"script_file must be a safe relative .lua path%s", "", "");
+						break;
+					}
+				}
+				else if (!strcmp(sub_key, "sapp_compat") && sub_val.type == TOML_BOOLEAN)
+				{
+					/* validated optional flag */
+				}
+				else
+				{
+					ok = gametype_error(file, sub_val.lineno, "invalid [studio] key %s%s", sub_key, "");
+					break;
+				}
+			}
+			continue;
+		}
+		if (!strcmp(key, "script"))
+		{
+			int sub;
+
+			file->is_studio = 1;
+			for (sub = 0; sub < value.u.tab.size; sub++)
+			{
+				const char *sub_key = value.u.tab.key[sub];
+				toml_datum_t sub_val = value.u.tab.value[sub];
+
+				if (!strcmp(sub_key, "lua") && sub_val.type == TOML_STRING)
+				{
+					/* inline Lua block */
+				}
+				else if (!strcmp(sub_key, "file") && sub_val.type == TOML_STRING)
+				{
+					if (sub_val.u.s[0] && !server_gametype_script_path_valid(sub_val.u.s))
+					{
+						ok = gametype_error(file, sub_val.lineno,
+							"script.file must be a safe relative .lua path%s", "", "");
+						break;
+					}
+				}
+				else if (!strcmp(sub_key, "sapp_compat") && sub_val.type == TOML_BOOLEAN)
+				{
+					/* validated optional flag */
+				}
+				else
+				{
+					ok = gametype_error(file, sub_val.lineno, "invalid [script] key %s%s", sub_key, "");
+					break;
+				}
 			}
 			continue;
 		}

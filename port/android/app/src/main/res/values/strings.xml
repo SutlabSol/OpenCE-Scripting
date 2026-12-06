@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">Halo</string>
     <string name="mcc_import_label">Import MCC maps</string>
+    <string name="gametype_import_label">Import Studio gametypes</string>
 </resources>

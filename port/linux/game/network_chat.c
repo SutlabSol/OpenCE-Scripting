@@ -97,6 +97,7 @@ to no one, and the host's notices say what came of it.
 #include "halo_keyboard.h"
 #include "server_director.h"
 #include "server_team_switch.h"
+#include "studio_gametype.h"
 
 #include <stdio.h>
 
@@ -1704,6 +1705,8 @@ void network_chat_handle_up(
 		chat_host_notice(machine_index, notice);
 		return;
 	}
+	if (studio_gametype_chat_command(DATUM_INDEX_NEW(line.player_index, sender->identifier), text))
+		return;
 	/* (nor one the host's settings refuse, whatever the client knew of them:
 	the sender is told why) */
 	if ((refused = chat_refused(chat_host_config_flags(), text)) != NULL)
@@ -1810,6 +1813,16 @@ static void chat_send(
 	/* (the host's commands, whatever its settings; a client's is not sent) */
 	if (chat_host() && chat_host_command(player_index, text))
 		return;
+	{
+		short local = from_editor && chat_input.active ? controller_remap_local_player(chat_input.controller) : local_player_get_next(NONE);
+		long speaker_datum = local != NONE ? local_player_get_player_index(local) : NONE;
+
+		if ((chat_host() || !chat_network_game()) && speaker_datum != NONE &&
+			studio_gametype_chat_command(speaker_datum, text))
+		{
+			return;
+		}
+	}
 	if (!chat_host() && chat_command_parse(text, name, sizeof(name), &minutes) != _chat_command_none)
 	{
 		chat_add_notice("Only the host can mute players");
@@ -1872,6 +1885,36 @@ void network_chat_host_notice(
 		for (start = end; start < length && text[start] == ' '; start++)
 			;
 	}
+}
+
+void network_chat_host_notice_player(
+	long player_index,
+	char const *text)
+{
+	struct player_datum *player;
+
+	if (!text || !text[0])
+		return;
+	if (!chat_network_game())
+	{
+		network_chat_host_notice(text);
+		return;
+	}
+	if (player_index == NONE)
+	{
+		if (chat_host())
+			chat_host_notice(NONE, text);
+		else
+			network_chat_host_notice(text);
+		return;
+	}
+	player = player_try_and_get(player_index);
+	if (!player)
+		return;
+	if (player->local_player_index != NONE || !chat_host())
+		network_chat_host_notice(text);
+	else
+		chat_host_notice(player->network_player_data.machine_index, text);
 }
 
 void network_chat_say(

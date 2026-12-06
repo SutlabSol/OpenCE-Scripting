@@ -29,6 +29,7 @@ bound MAXIMUM_QUEUED_DAMAGE_ANIMATIONS 32
 bound MAXIMUM_QUEUED_EVENTS 128
 bound MAXIMUM_REGIONS_PER_OBJECT 8
 bound MAXIMUM_STATISTICS_PER_MESSAGE 64
+bound MAXIMUM_TRACKED_PLAYERS HALO_PORT_MAXIMUM_NETWORK_PLAYERS
 bound MAXIMUM_WEAPONS_PER_UNIT 4
 bound NETWORK_MAP_VOTE_GAMETYPE_SIZE 24
 bound NETWORK_MAP_VOTE_MAP_SIZE 32
@@ -40,6 +41,10 @@ bound NUMBER_OF_PLAYER_POWERUPS enum 43075f42087c
 bound NUMBER_OF_UNIT_GRENADE_TYPES enum a0462dbcbdd9
 bound OBJECT_NAME_BYTES MAXIMUM_OBJECT_NAMES_PER_SCENARIO / 8
 bound P2P_PLAYER_KEY_HASH_SIZE 16
+bound STUDIO_FX_FORGE_PROPS_MAX 24
+bound STUDIO_FX_HUD_SLOTS 24
+bound STUDIO_FX_HUD_TEXT_LEN 48
+bound STUDIO_FX_NAVPOINTS_MAX 8
 define DISTRIBUTED_ANGULAR_VELOCITY_SCALE 4096.0f
 define DISTRIBUTED_TIME_WINDOW_TICKS (15 * TICKS_PER_SECOND)
 define DISTRIBUTED_UNIT_SCALE 32767.0f
@@ -139,6 +144,8 @@ enum _distributed_message_player_statistics 3
 enum _distributed_message_relayed_actions 15
 enum _distributed_message_shield_effects 91
 enum _distributed_message_structure_bsp 65
+enum _distributed_message_studio_entity 108
+enum _distributed_message_studio_fx 109
 enum _distributed_message_unit_states 2
 enum _distributed_message_vehicle_prediction 12
 enum _distributed_message_vehicle_riding_map 107
@@ -359,6 +366,12 @@ struct distributed_riding_map_message 01a360e89e36
 struct distributed_statistics_message 79134e6e9811
 struct distributed_structure_bsp 53f7d5067cc9
 struct distributed_structure_bsp_message 096278a05681
+struct distributed_studio_entity_entry 9ec306e78b58
+struct distributed_studio_entity_message 5d8b742b792a
+struct distributed_studio_forge_prop b1f16d2191d5
+struct distributed_studio_fx_message 3963003a60e5
+struct distributed_studio_hud_entry dca7229a370e
+struct distributed_studio_navpoint 4a4e04c08d79
 struct distributed_vector e80d7f9fc970
 struct distributed_voice_config 665bdc14478b
 struct distributed_voice_down e3751d692f16

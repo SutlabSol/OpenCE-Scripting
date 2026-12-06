@@ -19,6 +19,7 @@ NOTICES = [
     ("KCP (internet play's streams)", "port/third_party/kcp/LICENSE"),
     ("Monocypher (internet play's signatures)", "port/third_party/monocypher/LICENCE.md"),
     ("tomlc17 (config.toml, mod.toml, load_order.toml)", "port/third_party/tomlc17/LICENSE"),
+    ("Lua 5.4.9 (sandboxed Studio gametype scripting)", "port/third_party/lua54/LICENSE"),
     ("musl (the maths functions)", "port/third_party/musl-math/COPYRIGHT"),
     ("bcdec (MCC texture decoding)", "port/third_party/bcdec/LICENSE"),
     ("stb_vorbis (Custom Edition, mod and MCC sounds)", "port/third_party/stb_vorbis/LICENSE"),

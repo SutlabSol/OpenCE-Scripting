@@ -26,7 +26,8 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from .linux_build import (LINUX_PROFILE, MINIUPNPC_DEFINES, MINIUPNPC_DIR, MUSL_MATH_DIR, XDK_INCLUDE,
+from .linux_build import (LINUX_PROFILE, LUA_DIR, LUA_SOURCES, MINIUPNPC_DEFINES, MINIUPNPC_DIR, MUSL_MATH_DIR,
+                          XDK_INCLUDE,
                           compile_launcher, configuration_defines, game_defines_and_includes, game_sources,
                           miniupnpc_sources, musl_math_sources, opus_cflags, opus_sources, pgo_mode, pgo_profile,
                           profile_use_flags, updater_defines, xdk_headers)
@@ -458,6 +459,7 @@ def generate_android_build(n: Writer, sln: Any) -> None:
         # the headers of the port's own game units (port/linux/game), for the
         # game sources that call them
         f"-iquote {Path(config['game_sources'])}",
+        f"-I{LUA_DIR}",
         game_defines_and_includes(config), *libc_includes, f"-idirafter {XDK_INCLUDE}",
     ])
     for source in game_sources(config):
@@ -516,6 +518,9 @@ def generate_android_build(n: Writer, sln: Any) -> None:
     ])
     for source in musl_math_sources():
         objects.append(guest_object(source, musl_math_cflags))
+    lua_cflags = " ".join([guest_abi, "-std=gnu99", "-w", profile_flags, *libc_includes])
+    for name in LUA_SOURCES:
+        objects.append(guest_object(LUA_DIR / name, lua_cflags))
     runtime_internal_cflags = " ".join([
         guest_abi, "-std=c99", "-ffreestanding", "-fno-common", "-D_XOPEN_SOURCE=700", "-D_GNU_SOURCE",
         f"-I{PORT_DIR}/guest/runtime", f"-I{PORT_DIR}/include",

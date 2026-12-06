@@ -540,6 +540,7 @@ symbols in this file:
 #include "game_modes.h" /* port: port/linux/game/game_modes.c */
 #include "keyboard_glyphs.h" /* port: port/linux/game/keyboard_glyphs.c */
 #include "infection.h" /* port: port/linux/game/infection.c */
+#include "studio_gametype.h" /* port: port/linux/game/studio_gametype.c */
 #include "cseries_windows.h"
 #include "errors.h"
 #include "aim_assist.h"
@@ -3174,9 +3175,9 @@ long game_engine_remap_equipment(
 	}
 
 	if (remap_equipment)
-		return list_index_to_weapon_definition_index(weapon_list_index);
+		return studio_gametype_remap_equipment(list_index_to_weapon_definition_index(weapon_list_index));
 
-	return equipment_definition_index;
+	return studio_gametype_remap_equipment(equipment_definition_index);
 }
 
 int __cdecl sort_statistic_buffer(
@@ -8035,6 +8036,8 @@ real game_engine_get_damage_multiplier(
 		}
 	}
 
+	/* port: apply Studio role damage multiplier */
+	result *= studio_gametype_damage_multiplier(damaging_player_index, damaged_player_index);
 	return result;
 }
 
@@ -8103,7 +8106,7 @@ long game_engine_remap_vehicle(
 		}
 	}
 
-	return result;
+	return studio_gametype_remap_vehicle(result);
 }
 
 long game_engine_remap_weapon(
@@ -8126,7 +8129,7 @@ long game_engine_remap_weapon(
 
 	/* port: a custom loadout (game_variant_options) has no weapon set */
 	if (game_variant_options_get()->loadout == _loadout_custom)
-		return list_index_to_weapon_definition_index(weapon_list_index);
+		return studio_gametype_remap_weapon(list_index_to_weapon_definition_index(weapon_list_index));
 
 	switch (global_variant.universal_variant.weapon_set)
 	{
@@ -8258,7 +8261,7 @@ long game_engine_remap_weapon(
 		break;
 	}
 
-	return list_index_to_weapon_definition_index(weapon_list_index);
+	return studio_gametype_remap_weapon(list_index_to_weapon_definition_index(weapon_list_index));
 }
 
 long game_engine_remap_object_definition(
@@ -9664,6 +9667,11 @@ boolean game_engine_should_spawn_player(
 				game_engine_mode_postgame_rasterize ||
 			game_engine_globals.postgame_state ==
 				game_engine_mode_postgame_rasterize_delay)
+		{
+			should_spawn = FALSE;
+		}
+		/* port: Studio round-based gametypes hold eliminated players until next round */
+		else if (!studio_gametype_should_spawn_player(player_index))
 		{
 			should_spawn = FALSE;
 		}

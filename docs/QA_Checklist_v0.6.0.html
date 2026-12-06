@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OpenCE Scripting v0.6.0 — QA Checklist</title>
+  <style>
+    :root { --bg: #080d16; --panel: #0e1624; --border: #223452; --text: #e2e8f0; --muted: #94a3b8; --accent: #2896ff; --ok: #10b981; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 24px 16px; }
+    main { max-width: 960px; margin: 0 auto; display: grid; gap: 16px; }
+    header, section { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; }
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    h2 { margin: 0 0 10px; font-size: 15px; color: #7dd3fc; }
+    .meta { color: var(--muted); font-size: 13px; margin: 0; }
+    .progress { font-weight: 700; color: var(--ok); font-size: 13px; margin-top: 8px; }
+    label { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 13.5px; }
+    label:hover { background: rgba(40, 150, 255, 0.08); }
+    code { font-family: Consolas, monospace; font-size: 12px; background: #090e17; padding: 1px 5px; border-radius: 4px; color: #bae6fd; }
+    button { background: #151f32; border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: 12px; }
+    button:hover { border-color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+        <h1>OpenCE Scripting v0.6.0 — Release &amp; Multi-Platform QA Checklist</h1>
+        <button id="resetBtn" type="button">Reset Checks</button>
+      </div>
+      <p class="meta">Canonical Repo: <code>SutlabSol/OpenCE-Scripting</code> &middot; Upstream Sync: <code>f31a6545</code> &middot; Creator <code>v0.6.0</code></p>
+      <div class="progress" id="progressText">0 / 0 completed</div>
+    </header>
+
+    <section>
+      <h2>1. C Engine Cleanup, Portability &amp; Security</h2>
+      <label><input type="checkbox" data-id="c1" /> <span><strong>C89 Finite Math:</strong> <code>studio_lua.c</code> &amp; <code>network_studio_fx.c</code> use pure IEEE-754 finite checks (no <code>isfinite</code> under <code>-std=gnu89 -D__STRICT_ANSI__</code>).</span></label>
+      <label><input type="checkbox" data-id="c2" /> <span><strong>No Dead Code:</strong> Shared <code>server_gametype_script_path_valid()</code> in <code>server_toml.c</code>; <code>lcorolib.c</code> &amp; dead <code>studio._cooldown</code> prelude removed; MIT <code>port/third_party/lua54/LICENSE</code> present.</span></label>
+      <label><input type="checkbox" data-id="c3" /> <span><strong>Security Suite:</strong> 32-bit <code>server_toml.c</code> (29/29 pass + 3/3 bad TOML reject) and vendored Lua 5.4.9 C harness (20/20 presets + no-coroutine + ReDoS cap + sticky watchdog).</span></label>
+    </section>
+
+    <section>
+      <h2>2. Multi-Platform OpenCE Usability</h2>
+      <label><input type="checkbox" data-id="p1" /> <span><strong>Windows &amp; Linux:</strong> <code>deploy/studio_gametypes/*.toml</code> (19 presets) packaged alongside <code>deploy/gametypes/*.toml</code> via <code>tools/ci_build.py</code>; <code>halo.exe</code> builds &amp; runs clean.</span></label>
+      <label><input type="checkbox" data-id="p2" /> <span><strong>Web / Browser:</strong> <code>gametypes-worker.js</code> + Gametypes tab in <code>port/web/site/</code> + Lua 5.4 notice in <code>port/web/licenses.py</code>; <code>node --test "port/web/tests/*.test.js"</code> passes all tests including <code>gametypes.test.js</code>.</span></label>
+      <label><input type="checkbox" data-id="p3" /> <span><strong>Android:</strong> <code>LauncherActivity</code> creates <code>gametypes/</code>; <code>GametypeImportActivity</code> imports/removes validated <code>.toml</code> bundles safely.</span></label>
+      <label><input type="checkbox" data-id="p4" /> <span><strong>Cross-Platform Creator v0.6.0:</strong> Tauri commands detect Windows/Linux/macOS binaries &amp; folders dynamically; <code>typecheck</code>, <code>test:core</code>, Vite build, and <code>OpenCE-Gametype-Creator-v0.6.0.exe</code> succeed.</span></label>
+    </section>
+
+    <section>
+      <h2>3. GitHub Commit &amp; Complete Release Verification</h2>
+      <label><input type="checkbox" data-id="r1" /> <span><strong>Single Clean Repo:</strong> <code>gametype-creator/</code> and docs consolidated inside <code>PropHunt - GT C/OpenCE</code> with zero stale duplicates; <code>STOCK - GT C/OpenCE</code> remains 100% clean.</span></label>
+      <label><input type="checkbox" data-id="r2" /> <span><strong>GitHub Release v0.6.0:</strong> Full <code>halo-windows-release.zip</code>, <code>OpenCE-Gametype-Creator-v0.6.0-windows.zip</code>, <code>OpenCE-Gametype-Creator-v0.6.0-web-pwa.zip</code>, <code>OpenCE-Studio-Gametypes-Pack-v0.6.0.zip</code>, and <code>SHA256SUMS</code> uploaded to <code>SutlabSol/OpenCE-Scripting</code>.</span></label>
+    </section>
+  </main>
+
+  <script>
+    const KEY = "opence_scripting_qa_v060";
+    const boxes = [...document.querySelectorAll('input[type="checkbox"]')];
+    const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+    function update() {
+      const done = boxes.filter((b) => b.checked).length;
+      document.getElementById("progressText").textContent = `${done} / ${boxes.length} completed`;
+      const state = {};
+      for (const b of boxes) state[b.dataset.id] = b.checked;
+      localStorage.setItem(KEY, JSON.stringify(state));
+    }
+    for (const b of boxes) {
+      b.checked = Boolean(saved[b.dataset.id]);
+      b.addEventListener("change", update);
+    }
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      for (const b of boxes) b.checked = false;
+      update();
+    });
+    update();
+  </script>
+</body>
+</html>

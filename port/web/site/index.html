@@ -34,6 +34,7 @@
         <a href="#data-panel">Game data</a>
         <a href="#maps-panel">Custom maps</a>
         <a href="#mods-panel">Mods</a>
+        <a href="#gametypes-panel">Gametypes</a>
         <a href="#room-panel">Play together</a>
         <a href="#servers-panel">Servers</a>
         <a href="#checks-panel">This browser</a>
@@ -53,6 +54,8 @@
               <span class="row-value" id="summary-data-value">Looking…</span></div>
             <div class="row" id="summary-mods"><span class="row-label">Mods</span>
               <span class="row-value" id="summary-mods-value">None yet</span></div>
+            <div class="row" id="summary-gametypes"><span class="row-label">Gametypes</span>
+              <span class="row-value" id="summary-gametypes-value">None yet</span></div>
           </div>
           <p class="help">The game starts in this tab. Its own menus, saved games and settings stay in this browser.</p>
           <p id="play-note" class="help note"></p>
@@ -123,6 +126,21 @@
           <div class="button-bar">
             <label class="button" id="mod-label">Add a mod folder…
               <input type="file" id="mod-input" webkitdirectory multiple hidden>
+            </label>
+          </div>
+        </section>
+
+        <section class="screen" id="gametypes-panel" aria-labelledby="gametypes-title">
+          <h2 id="gametypes-title">Custom &amp; Studio Gametypes</h2>
+          <div class="rows">
+            <p id="gametypes-status" class="row status">No custom gametypes yet.</p>
+            <ul id="gametypes-list" class="mods"></ul>
+          </div>
+          <p class="help">Import vanilla <code>.toml</code> gametypes or sandboxed Lua 5.4 Studio bundles created with
+            OpenCE Gametype Creator. Find them in the game under Multiplayer &rarr; Select Gametype &rarr; STUDIO.</p>
+          <div class="button-bar">
+            <label class="button" id="gametype-label">Add .toml gametypes…
+              <input type="file" id="gametype-input" accept=".toml" multiple hidden>
             </label>
           </div>
         </section>

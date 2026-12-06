@@ -1,0 +1,113 @@
+export const APP_VERSION = "0.6.0";
+
+export interface ReleaseNoteEntry {
+  version: string;
+  date: string;
+  title: string;
+  highlights: string[];
+}
+
+export const RELEASE_NOTES: ReleaseNoteEntry[] = [
+  {
+    version: "0.6.0",
+    date: "2026-12-07",
+    title: "Codebase Cleanup, Cross-Platform Expansion & GitHub Release",
+    highlights: [
+      "Engine cleanup & portability: replaced C99 isfinite() with pure C89 IEEE-754 finite checks (fixing Linux/Android/Web strict-ANSI builds), deduplicated server_gametype_script_path_valid(), removed unused lcorolib.c and dead Lua cooldown prelude helpers, and added official Lua 5.4.9 MIT LICENSE notice.",
+      "Expanded all OpenCE platforms: added OPFS Gametypes (.toml) importer worker & UI panel in port/web/site/, added GametypeImportActivity + launcher shortcut in port/android/, and included all 19 Lua Studio presets in Linux/Windows CI releases via deploy/studio_gametypes/.",
+      "Consolidated single-repo structure inside OpenCE/ and added cross-platform Linux/macOS/Windows/PWA support + dynamic runtime launch in Gametype Creator.",
+    ],
+  },
+  {
+    version: "0.5.3",
+    date: "2026-12-07",
+    title: "Lua 5.4 Security Hardening & Upstream OpenCE Sync (f31a6545)",
+    highlights: [
+      "Synchronized OpenCE base engine to upstream main (f31a6545, PR #833).",
+      "Hardened host Lua 5.4.9 sandbox: removed luaopen_coroutine watchdog bypass, fixed nested pcall watchdog reset via C cooldowns + sticky 1-instruction re-arm + 3-timeout auto-halt, bounded string pattern/rep ops (4096 B), capped/tracked spawned objects (world.spawn/delete ownership), and validated finite coordinates.",
+      "Hardened Msg 109 client packet decoding (network_studio_fx.c): fixed unterminated HUD buffer read, clamped flash/timer ticks, validated nav_type & spatial coordinates, and rate-limited Forge prop recreations.",
+      "Added owner config.toml controls (server.lua_scripts, server.lua_allow_script_file, server.lua_allow_storage), strict .lua path validation in server_toml.c & studio_runtime.c, muted-player chat command blocking, and namespaced throttled atomic storage.",
+    ],
+  },
+  {
+    version: "0.5.2",
+    date: "2026-12-06",
+    title: "OpenCE server_rotation.c TOML Rule Compliance & UI/Rust Polish",
+    highlights: [
+      "Aligned exported [universal], [options], [ctf], [king], [oddball], and [race] rules with port/linux/src/server_rotation.c: team_vehicles = 'gametype', exact vehicle_set/weapon_set enums, exact integer enums for speed_with_ball / trait_with_ball / trait_without_ball / race_type / team_scoring, exact 10-weapon [options] loadout whitelist, and CTF points_per_capture (5..100).",
+      "Hardened Studio UI & Compiler: fixed Role color hex picker, Trigger action/Shop kind default state sync, Grenade Shop selector + BuyZone toggle for weapons, Oddball/CTF missing fields in Match Rules, and script_file external-mode clarity.",
+      "Hardened Rust/Bridge: enabled WebView native HTTPS fetch for remote catalog URLs, full chunk-safe .map tag-index reads in inspect_map_file(), and build/windows/halo.exe fallback discovery.",
+    ],
+  },
+  {
+    version: "0.5.1",
+    date: "2026-12-05",
+    title: "Lua 5.4 Studio Engine & 19-Preset Bug Sweep + UI Polish",
+    highlights: [
+      "Engine VM & Host Bridge: fixed player_leave slot dispatch, split lethal_damage from damage_pre (stopping Freeze Tag double-triggering), added pl:ammo() getter, fixed vehicle velocity boost (set_vel/add_vel), reconnected BSP on set_pos teleports, fixed initial map remap ordering & world.spawn object tag lookup, fixed melee kill window for Gun Game, and hardened storage/timer/SAPP shims.",
+      "Client FX Sync (Msg 108/109): cleared stale per-map HUD/timer/navpoint/Forge caches on map transitions and fixed split-screen duplicate global world sounds.",
+      "Creator & 19 Presets: completed full Visual Trigger + Juggernaut Transfer + Buy-Zone Lua codegen, fixed One in the Chamber +1 round reward, Prop Hunt aim-copy/round-end/!lock/!escape bugs, and polished UI search, toast auto-dismiss, Scenery Catalog filter preview, and safe script_file validation.",
+    ],
+  },
+  {
+    version: "0.5.0",
+    date: "2026-12-05",
+    title: "Sandboxed Lua 5.4 Studio Engine, Stackable Mutator Bricks, SAPP Migrator & Stock-Map Forge",
+    highlights: [
+      "Replaced legacy hardcoded C gamemode code with an embedded, sandboxed Lua 5.4.9 VM (studio_lua.c: 4 MiB heap limit, 150k-instruction watchdog, zero os/io/debug access).",
+      "Added additive Wire v44 Msg 109 (_distributed_message_studio_fx) alongside Msg 108 (_distributed_message_studio_entity) for synchronized client HUD alerts, countdown timers, fade flashes, 3D sounds, player scale, and up to 24 runtime Stock-Map Forge scenery objects.",
+      "Added Tier 1 Stackable Mutator Bricks (12 zero-code mechanics), Tier 2 Visual Role/Shop/Forge/Zone/Trigger Rules compiled cleanly to Lua, and Tier 3 Script Studio with live SAPP .lua offset translation & compat shim.",
+      "Expanded the built-in Starter Preset Library to 19 ready-to-play Lua gametypes across Slayer, Team Slayer, SWAT, CTF, Oddball, King, Race, Prop Hunt, CS:GO Economy, Search & Destroy, Gun Game, Alpha Infection, Freeze Tag, Boss Battle, Low-Grav Sniper, Zombie Survival, Dodgeball, Juggernaut, and One in the Chamber.",
+    ],
+  },
+  {
+    version: "0.4.0",
+    date: "2026-12-05",
+    title: "Expanded Pure-C Studio Modes, Prop Hunt 2.0 & Scenery Catalog Previewer",
+    highlights: [
+      "Added Pure-C Search & Destroy Bomb Defusal ([rounds] bomb_defusal + bomb_site zones), Custom 16-Rung Gun Game [ladder], Alpha Infection + Last Man Standing ([infection]), Squad Classes (!classes), VIP Escort, and 12 built-in starter presets.",
+      "Expanded Zones (teleport, launch_pad, ammo_refill, safe_zone, extract_win, target_anchor) and Triggers (on_zone_enter/exit, on_kill_streak, give_weapon, give_equipment, teleport_anchor, heal_player, play_sound, end_round, {streak}/{zone} tokens).",
+      "Upgraded Prop Hunt with Prop Tag (convert_killed_props), Escape Speed Burst ([G]/!escape), Ground Slope Alignment (!slope), Size-Scaled Speed, Mimic Slayer FFA, CSV Prop Whitelist/Blacklist, and a live .map Scenery Catalog Previewer.",
+      "Added One-Click Launch in OpenCE from the Studio header bar while preserving HALO_PORT_NETWORK_VERSION=44.",
+    ],
+  },
+  {
+    version: "0.3.0",
+    date: "2026-12-03",
+    title: "Stock-Map Prop Hunt Engine, Dynamic Hitboxes & 3rd-Person Camera Sync",
+    highlights: [
+      "Added [prop_hunt] Pure-C configuration card & prop_hunt.toml starter preset: alternating Hide & Seek rounds, Hunter miss penalty, 3D auto/manual taunts, and uniform Prop health.",
+      "Supports both Aim-at-Scenery Copy ([E] key) + !prop <n|name> / !props chat cycling, plus [Q] / !lock rotation lock with 3rd-person orbit camera.",
+      "Powered by OpenCE additive message _distributed_message_studio_props (108) with dynamic prop collision_model hitbox swapping while preserving HALO_PORT_NETWORK_VERSION=44.",
+    ],
+  },
+  {
+    version: "0.2.0",
+    date: "2026-12-03",
+    title: "Pure-C OpenCE Studio Runtime, Round/Economy Engine & 2D .map Zone Radar",
+    highlights: [
+      "Zero third-party dependency export: compiles pure declarative OpenCE Studio .toml bundles (no Lua VM needed; vanilla HALO_PORT_NETWORK_VERSION=44 stays 100% compatible).",
+      "Added Match Cheats & Ammo section ([cheats]): global Starting Clip, Starting Reserve, Infinite Ammo, Bottomless Clip, No Fall Damage, and Reflexive Friendly Damage.",
+      "Added Tactical Round & Freeze-Tag Engine ([rounds] + [[shop]]): 1-life rounds with buy-freeze countdown, MR15/Halftime team & score swap, survivor weapon carryover, and !buy / !shop / !cash economy.",
+      "Upgraded Zones with Smart Map Anchors (red_base, blue_base, hill_1..3, map_center), per-map filters, set_role effect, and an interactive 2D Top-Down .map Radar Picker reading scnr spawns & netgame flags.",
+      "Replaced starter library with 5 complete stock-map MP presets: CS:GO Economy, Freeze Tag, Juggernaut Arena, One in the Chamber, and Super Fiesta Multi-Hill (Firefight/Co-op dropped).",
+    ],
+  },
+  {
+    version: "0.1.1",
+    date: "2026-12-03",
+    title: "Offline Tauri Production Bundle Fix",
+    highlights: [
+      "Fixed release .exe failing with localhost connection refused by enabling Tauri custom-protocol embedded frontend assets.",
+    ],
+  },
+  {
+    version: "0.1.0",
+    date: "2026-12-02",
+    title: "Initial OpenCE Gametype Creator Studio",
+    highlights: [
+      "Universal + Options + Engine-specific rule builders with strict 11-character gametype name enforcement.",
+      "Role / Class & Per-Role Loadout Designer, Tag Remaps, Zone Triggers, .map binary inspector, and HTTP RCON push.",
+    ],
+  },
+];

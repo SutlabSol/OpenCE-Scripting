@@ -178,6 +178,9 @@ enum
 	It must stay dispatched before the MCC-only id filter (network_distributed_handle_message), which drops
 	ids from _distributed_message_mcc_grenades up outside MCC games */
 	_distributed_message_vehicle_riding_map = 107,
+	/* additive Studio entity override sync & presentation FX sync (network_studio_fx.c) */
+	_distributed_message_studio_entity = 108,
+	_distributed_message_studio_fx = 109,
 
 	NUMBER_OF_DISTRIBUTED_MESSAGES
 };

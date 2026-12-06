@@ -157,6 +157,8 @@ def main() -> int:
     # internet play's UPnP (port/third_party/miniupnpc), in every build,
     # whose BSD license asks binaries to carry its notice
     shutil.copy2(ROOT / "port/third_party/miniupnpc/LICENSE", dist / "miniupnpc-LICENSE.txt")
+    # Lua 5.4.9 sandboxed scripting runtime (MIT)
+    shutil.copy2(ROOT / "port/third_party/lua54/LICENSE", dist / "lua54-LICENSE.txt")
     # the text's fonts (port/assets/fonts), embedded in every build, whose
     # SIL Open Font License asks each copy to carry it
     shutil.copy2(ROOT / "port/assets/fonts/Overpass-OFL.txt", dist / "Overpass-OFL.txt")
@@ -192,10 +194,18 @@ def main() -> int:
         if masters.exists():
             shutil.copy2(masters, dist / "masters.txt")
     if args.platform in ("linux", "windows"):
-        # the dedicated server's examples: init.txt's commands and gametype
-        # files (docs/dedicated_server.md, "Files")
+        # documentation + dedicated server examples + Lua 5.4 Studio presets
+        for doc in ("README.md", "AUTHORS.md"):
+            if (ROOT / doc).is_file():
+                shutil.copy2(ROOT / doc, dist / doc)
+        if (ROOT / "docs/LUA_SCRIPTING.md").is_file():
+            shutil.copy2(ROOT / "docs/LUA_SCRIPTING.md", dist / "LUA_SCRIPTING.md")
         shutil.copy2(ROOT / "deploy/init.txt.example", dist / "init.txt.example")
         shutil.copytree(ROOT / "deploy/gametypes", dist / "gametypes")
+        studio_gt = ROOT / "deploy/studio_gametypes"
+        if studio_gt.is_dir():
+            for preset in sorted(studio_gt.glob("*.toml")):
+                shutil.copy2(preset, dist / "gametypes" / preset.name)
     if args.platform == "linux":
         # halo --server's script, and the ways to deploy a server
         # (deploy/: systemd, Docker, Pterodactyl, Kubernetes, other panels)

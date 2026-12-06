@@ -30,3 +30,9 @@ original/
 
 # CI build outputs (tools/ci_build.py)
 dist/
+
+# Gametype Creator build artifacts & dependencies
+gametype-creator/node_modules/
+gametype-creator/dist/
+gametype-creator/dist-exe/
+gametype-creator/src-tauri/target/

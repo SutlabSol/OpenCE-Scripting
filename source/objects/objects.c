@@ -3131,6 +3131,13 @@ void object_compute_node_matrices(
 	{
 		object->object.bounding_sphere_radius *= object->object.scale;
 	}
+	/* port: Studio disguised entity bounding sphere expansion */
+	{
+		void network_studio_fx_override_bounds(long object_index, real_point3d *center, real *radius);
+
+		network_studio_fx_override_bounds(object_index,
+			&object->object.bounding_sphere_center, &object->object.bounding_sphere_radius);
+	}
 	/* port: (and in the packed copy collision reads: object_bounds_cache.c) */
 	object_bounds_cache_update(object_index, &object->object.bounding_sphere_center, object->object.bounding_sphere_radius);
 

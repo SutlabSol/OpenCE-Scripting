@@ -5,4 +5,9 @@
         <intent android:action="android.intent.action.VIEW"
             android:targetPackage="com.halo.decomp" android:targetClass="com.halo.decomp.MccImportActivity" />
     </shortcut>
+    <shortcut android:shortcutId="gametype_import" android:enabled="true"
+        android:shortcutShortLabel="@string/gametype_import_label">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="com.halo.decomp" android:targetClass="com.halo.decomp.GametypeImportActivity" />
+    </shortcut>
 </shortcuts>

@@ -39,6 +39,9 @@ static boolean warned_about_collision_model_regions;
 
 /* ---------- public code */
 
+/* port: dynamic Studio entity collision_model override */
+boolean network_studio_fx_collision_instance(long object_index, struct collision_model_instance *instance);
+
 boolean collision_model_instance_new(
 	struct collision_model_instance *instance,
 	long object_index)
@@ -47,6 +50,10 @@ boolean collision_model_instance_new(
 
 	struct object_datum *object = object_get(object_index);
 	struct object_definition *object_definition = object_definition_get(object->definition_index);
+
+	/* port: swap disguised entity hitbox to active override collision_model */
+	if (network_studio_fx_collision_instance(object_index, instance))
+		return TRUE;
 
 	if (object_definition->object.collision_model.index != NONE)
 	{

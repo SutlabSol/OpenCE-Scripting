@@ -1805,6 +1805,17 @@ static boolean object_test_vector(
 					collision->flags = result.bsp_result.flags;
 					collision->breakable_surface_index = result.bsp_result.breakable_surface_index;
 					collision->material_index = result.bsp_result.material_index;
+					/* port: normalize disguised collision indices so host hit validation & health match uniform bipeds */
+					{
+						boolean network_studio_fx_is_disguised_object(long object_index);
+
+						if (network_studio_fx_is_disguised_object(object_index))
+						{
+							collision->region_index = 0;
+							collision->node_index = 0;
+							collision->material_index = 0;
+						}
+					}
 					hit = TRUE;
 				}
 			}

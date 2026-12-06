@@ -105,6 +105,7 @@ their handlers open opens.
 #include "mcc_cache.h"
 #include "mcc_workshop.h"
 #include "game_modes.h"
+#include "studio_gametype.h"
 #include "network_voice.h"
 #include "network_map_vote.h"
 #include "text/draw_string.h"
@@ -4214,6 +4215,7 @@ enum
 	GAMETYPE_BANK_STANDARD = 0,
 	GAMETYPE_BANK_OPENCE,
 	GAMETYPE_BANK_CUSTOM,
+	GAMETYPE_BANK_STUDIO,
 	NUMBER_OF_GAMETYPE_BANKS
 };
 
@@ -4225,10 +4227,12 @@ static short gametype_bank(long profile_index)
 
 	if (!((unsigned long)profile_index & PLAYLIST_READ_ONLY_BIT))
 		return GAMETYPE_BANK_CUSTOM;
-	if (playlist_profile_get(profile_index, &variant) && playlist_profile_get_options(profile_index, &options) &&
-		game_modes_variant_is_opence(&variant, &options))
+	if (playlist_profile_get(profile_index, &variant) && playlist_profile_get_options(profile_index, &options))
 	{
-		return GAMETYPE_BANK_OPENCE;
+		if (studio_gametype_options_slot(&options) != NONE)
+			return GAMETYPE_BANK_STUDIO;
+		if (game_modes_variant_is_opence(&variant, &options))
+			return GAMETYPE_BANK_OPENCE;
 	}
 	return GAMETYPE_BANK_STANDARD;
 }
@@ -4326,6 +4330,12 @@ static void gametype_rules_text(long profile_index, wchar_t *text, short size)
 		return;
 	if (!playlist_profile_get_options(profile_index, &options))
 		game_variant_options_default(&variant, &options);
+	/* port: Studio gametypes carry their own descriptions from [studio].description */
+	if (studio_gametype_options_slot(&options) != NONE)
+	{
+		studio_gametype_mp_description(studio_gametype_options_slot(&options), text, size);
+		return;
+	}
 	/* port: the tag's description (OpenCE's gametypes have none: theirs follows) */
 	if (!game_modes_variant_is_opence(&variant, &options) && gametype_description_text(&variant, text, size))
 		return;

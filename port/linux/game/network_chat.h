@@ -39,6 +39,8 @@ chat's lines, in its notice colour (in more than one when it is longer than
 one holds), or with the chat not shown, as a red line of the console's,
 whatever game.console_log says */
 void network_chat_host_notice(char const *text);
+/* Studio notice to a specific player (by player_index datum, or NONE to broadcast). */
+void network_chat_host_notice_player(long player_index, char const *text);
 /* ... sent past this machine's own checks of the host's settings, as a
 changed build could send it, for the host to refuse (network_test.c) */
 void network_chat_say_unchecked(short channel, char const *text);

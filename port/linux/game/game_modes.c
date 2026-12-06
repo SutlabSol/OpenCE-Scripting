@@ -35,6 +35,7 @@ of their own (menu_functions.c's OPENCE).
 #include "game_modes.h"
 #include "gun_game.h"
 #include "infection.h"
+#include "studio_gametype.h"
 
 #include <string.h>
 
@@ -97,12 +98,14 @@ static boolean game_modes_melee_kill;
 short game_modes_gametype_count(
 	void)
 {
-	return NUMBER_OF_GAMETYPES;
+	return (short)(NUMBER_OF_GAMETYPES + studio_gametype_mp_count());
 }
 
 wchar_t const *game_modes_gametype_name(
 	short index)
 {
+	if (index >= NUMBER_OF_GAMETYPES)
+		return studio_gametype_mp_display_name((short)(index - NUMBER_OF_GAMETYPES));
 	return VALID_INDEX(index, NUMBER_OF_GAMETYPES) ? game_modes_gametypes[index].display_name : L"";
 }
 
@@ -123,6 +126,12 @@ void game_modes_gametype(
 	struct game_variant_options *options)
 {
 	struct game_variant temporary;
+
+	if (index >= NUMBER_OF_GAMETYPES)
+	{
+		studio_gametype_mp_build((short)(index - NUMBER_OF_GAMETYPES), variant, options);
+		return;
+	}
 
 	switch (index)
 	{
@@ -207,7 +216,7 @@ boolean game_modes_gametype_by_name(
 			return TRUE;
 		}
 	}
-	return FALSE;
+	return studio_gametype_mp_by_name(name, variant, options);
 }
 
 /* ---- a gametype's options */
@@ -241,6 +250,8 @@ static byte game_modes_option(
 void game_modes_options_sanitize(
 	struct game_variant_options *options)
 {
+	short studio_slot = studio_gametype_options_slot(options);
+
 	if (options->mode >= NUMBER_OF_GAME_MODES)
 		options->mode = _game_mode_none;
 	options->hardcore = options->hardcore != FALSE;
@@ -260,6 +271,8 @@ void game_modes_options_sanitize(
 	options->gun_game_melee_demotes = options->gun_game_melee_demotes != FALSE;
 	options->force_team_spawns = options->force_team_spawns != FALSE;
 	csmemset(options->reserved, 0, sizeof(options->reserved));
+	if (studio_slot != NONE)
+		studio_gametype_options_set_slot(options, studio_slot);
 }
 
 short game_modes_variant_mode(
@@ -362,11 +375,13 @@ struct game_engine *game_modes_engine(
 		SET_FLAG(game_engine_get_variant()->universal_variant.flags, _game_variant_no_shields_bit, TRUE);
 		break;
 	case _game_mode_infection:
-		return infection_engine_get(engine);
+		engine = infection_engine_get(engine);
+		break;
 	case _game_mode_gun_game:
-		return gun_game_engine_get(engine);
+		engine = gun_game_engine_get(engine);
+		break;
 	}
-	return engine;
+	return studio_gametype_engine_get(engine);
 }
 
 void game_modes_postspawn(
@@ -381,6 +396,7 @@ void game_modes_postspawn(
 		gun_game_postspawn(player_index);
 		break;
 	}
+	studio_gametype_postspawn(player_index);
 }
 
 void game_modes_player_killed(
@@ -390,6 +406,8 @@ void game_modes_player_killed(
 {
 	struct player_datum *killer;
 	struct unit_datum *unit;
+
+	studio_gametype_player_killed(killing_player_index, dead_player_index, friendly_fire);
 
 	/* Hardcore: the host restores the killer's health, and their shields
 	unless an overshield has them past full */
@@ -431,6 +449,8 @@ boolean game_modes_headshot_kills(
 {
 	struct unit_datum *unit;
 
+	if (studio_gametype_headshot_kills(object_index, shot))
+		return TRUE;
 	if (!shot || game_modes_mode() != _game_mode_swat)
 		return FALSE;
 	unit = (struct unit_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_biped);

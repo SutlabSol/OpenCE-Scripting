@@ -85,6 +85,7 @@ symbols in this file:
 #include "text/text_group.h"
 #include "text/unicode.h"
 #include "units/units.h"
+#include "studio_gametype.h" /* port: port/linux/game/studio_gametype.c */
 
 /* ---------- constants */
 
@@ -416,6 +417,16 @@ void game_engine_slayer_adjust_score(
 	slayer_engine_adjust_score(player_index, score_delta);
 }
 
+/* port: swaps team scores at halftime in Studio round-based gametypes */
+void game_engine_slayer_swap_team_scores(
+	void)
+{
+	long tmp = slayer_globals.team_score[0];
+
+	slayer_globals.team_score[0] = slayer_globals.team_score[1];
+	slayer_globals.team_score[1] = tmp;
+}
+
 static void find_next_target(
 	long player_index)
 {
@@ -630,11 +641,18 @@ static void slayer_player_update(
 
 	if (game_engine_get_variant()->game_engine_variant.slayer.kill_in_order)
 	{
+		long studio_target;
+
 		match_vassert(
 			"c:\\halo\\SOURCE\\game\\game_engine_slayer.c",
 			0x201,
 			VALID_INDEX((short)index, _slayer_maximum_players),
 			"(index >= 0) && (index < MULTIPLAYER_MAXIMUM_PLAYERS)");
+
+		/* port: Studio target navpoint (e.g. Juggernaut) overrides kill-in-order target */
+		studio_target = studio_gametype_target_player(index);
+		if (studio_target != NONE)
+			player->multiplayer_special = (studio_target == index) ? NONE : studio_target;
 
 		game_engine_clear_goal_position(index);
 

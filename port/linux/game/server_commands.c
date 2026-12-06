@@ -27,6 +27,7 @@ password's command is never logged nor answered with the password.
 #include "network_link.h"
 #include "server_director.h"
 #include "server_gametypes.h"
+#include "studio_gametype.h"
 
 #include "../src/p2p.h" /* port: port/linux/src/p2p.c */
 #include "../src/server_console.h" /* port: port/linux/src/server_console.c */
@@ -1951,6 +1952,19 @@ static boolean command_set_alias(char const *line, long count, char **words)
 	return TRUE;
 }
 
+/* sv_gametype_reload: scans gametypes/*.toml for Studio gametypes */
+static boolean command_gametype_reload(char const *line, long count, char **words)
+{
+	char summary[256];
+
+	(void)line;
+	(void)count;
+	(void)words;
+	studio_gametype_reload(summary, (long)sizeof(summary));
+	say("%s", summary);
+	return TRUE;
+}
+
 /* sv_vpn, sv_vpn_check, sv_vpn_fetch: the VPN policy (server_netlist.c,
 network_link.c) */
 static boolean command_vpn(char const *line, long count, char **words)
@@ -2114,6 +2128,8 @@ static struct server_command const server_command_table[] =
 		command_set_alias },
 	{ "sv_motd", NULL, _server_role_admin, "<text>", "the notice each machine sees as it joins", command_set_alias },
 	{ "sv_reload", NULL, _server_role_admin, "", "reads the server's settings and the rotation again", command_reload },
+	{ "sv_gametype_reload", NULL, _server_role_admin, "",
+		"scans gametypes/*.toml for OpenCE Studio gametypes again", command_gametype_reload },
 	{ "sv_stop", NULL, _server_role_owner, "[now|game|empty|cancel] [notice]",
 		"stops the server now, once the game is over, or once it is empty", command_stop },
 	{ "sv_restart", NULL, _server_role_owner, "[now|game|empty|cancel] [notice]",

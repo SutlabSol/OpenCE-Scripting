@@ -951,7 +951,13 @@ function startPage(root) {
       files: Array.isArray(result.data.files) ? result.data.files : [] };
     const admin = roleAtLeast(page.role, 'admin');
     $('gametype-files').replaceChildren(...page.gametypes.files.map((file) => h('li', {}, [
-      h('span', {}, [h('strong', { text: file.name }), ' ', h('span', { class: 'note', text: `${file.base}: ${file.error || file.description || ''}` })]),
+      h('span', {}, [
+        h('strong', { text: file.name }),
+        file.studio ? ' ' : '',
+        file.studio ? h('span', { class: 'chip', text: 'STUDIO' }) : '',
+        ' ',
+        h('span', { class: 'note', text: `${file.base}: ${file.error || file.description || ''}` }),
+      ]),
       small(admin ? 'Edit' : 'View', true, () => openGametype(file.name))])));
     $('gametype-builtins').textContent = builtinNames(page.gametypes.builtin).join(', ');
     renderPickers();
@@ -1060,6 +1066,13 @@ function startPage(root) {
     }, true);
   });
   listen('gametype-close', 'click', () => { $('gametype-editor').hidden = true; });
+  listen('gametype-reload', 'click', async () => {
+    const result = await call('POST', '/api/command', { line: 'sv_gametype_reload' });
+    if (result.ok) {
+      toast((result.data && result.data.lines) ? result.data.lines.join(' ') : 'Studio gametypes reloaded.');
+      loadGametypes();
+    } else toast(errorText(result), true);
+  });
 
   // ---------- bans
 

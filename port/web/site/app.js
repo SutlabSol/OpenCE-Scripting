@@ -316,6 +316,8 @@ function setImporting(importing) {
   for (const id of mapImportControls) $(id).disabled = busy;
   $('mod-label').classList.toggle('disabled', busy);
   $('mod-input').disabled = busy;
+  $('gametype-label').classList.toggle('disabled', busy);
+  $('gametype-input').disabled = busy;
   $('delete-data').disabled = busy || !dataReady;
   $('play').disabled = busy || !canPlay();
 }
@@ -490,6 +492,103 @@ $('mod-input').addEventListener('change', (event) => {
   const files = [...event.target.files];
   event.target.value = '';
   if (files.length) modTask({ type: 'add', files });
+});
+
+// ---------- custom & Studio gametypes (gametypes-worker.js): /data/gametypes/*.toml
+
+async function gametypeMeta(handle, filename) {
+  let label = filename.replace(/\.toml$/i, '');
+  let base = 'slayer';
+  let studio = false;
+  try {
+    const text = await (await handle.getFile()).text();
+    const nMatch = /^\s*name\s*=\s*"([^"\n]*)"/m.exec(text);
+    const bMatch = /^\s*base\s*=\s*"([^"\n]*)"/m.exec(text);
+    if (nMatch && nMatch[1].trim()) label = nMatch[1].trim();
+    if (bMatch && bMatch[1].trim()) base = bMatch[1].trim();
+    studio = /^\s*\[(studio|script)\]/m.test(text);
+  } catch {
+    // ignore read failure
+  }
+  return { filename, label, base, studio };
+}
+
+async function refreshGametypes() {
+  const list = $('gametypes-list');
+  const found = [];
+  try {
+    const root = await navigator.storage.getDirectory();
+    const dir = await root.getDirectoryHandle('gametypes');
+    for await (const [filename, handle] of dir.entries()) {
+      if (handle.kind === 'file' && /\.toml$/i.test(filename)) {
+        found.push(await gametypeMeta(handle, filename));
+      }
+    }
+  } catch {
+    // no gametypes directory yet
+  }
+  found.sort((a, b) => a.filename.localeCompare(b.filename));
+  list.replaceChildren(...found.map(({ filename, label, base, studio }) => {
+    const item = document.createElement('li');
+    const title = document.createElement('span');
+    const detail = document.createElement('span');
+    const remove = document.createElement('button');
+    title.textContent = label;
+    detail.className = 'detail';
+    detail.textContent = ` ${studio ? '[STUDIO] ' : ''}${base} (${filename})`;
+    title.append(detail);
+    remove.textContent = 'Remove';
+    remove.className = 'danger';
+    remove.addEventListener('click', () => {
+      if (confirm(`Remove ${filename} from this browser?`)) gametypeTask({ type: 'remove', name: filename });
+    });
+    item.append(title, remove);
+    return item;
+  }));
+  $('gametypes-status').textContent = found.length
+    ? `${found.length} gametype${found.length === 1 ? '' : 's'} in this browser.`
+    : 'No custom gametypes yet.';
+  summarize(
+    'summary-gametypes',
+    null,
+    found.length ? `${found.length} gametype${found.length === 1 ? '' : 's'}` : 'None yet'
+  );
+  await refreshStorage();
+}
+
+async function gametypeTask(message) {
+  const release = await beginStorageTask('gametypes-status');
+  if (!release) return;
+  let worker;
+  try { worker = new Worker('gametypes-worker.js'); }
+  catch (error) { await release(); $('gametypes-status').textContent = error.message; return; }
+  $('gametype-label').classList.add('disabled');
+  $('gametype-input').disabled = true;
+  worker.onmessage = async (event) => {
+    const data = event.data;
+    worker.terminate();
+    await release();
+    $('gametype-label').classList.remove('disabled');
+    $('gametype-input').disabled = false;
+    await refreshGametypes();
+    if (data.type === 'error') $('gametypes-status').textContent = data.message;
+    else if (message.type === 'add') logLine(`gametypes: added ${data.count} file(s) (${data.bytes} bytes)`);
+  };
+  worker.onerror = async (event) => {
+    worker.terminate();
+    await release();
+    $('gametype-label').classList.remove('disabled');
+    $('gametype-input').disabled = false;
+    await refreshGametypes();
+    $('gametypes-status').textContent = 'Copy failed: ' + event.message;
+  };
+  worker.postMessage(message);
+}
+
+$('gametype-input').addEventListener('change', (event) => {
+  const files = [...event.target.files];
+  event.target.value = '';
+  if (files.length) gametypeTask({ type: 'add', files });
 });
 
 $('delete-data').addEventListener('click', async () => {
@@ -1014,6 +1113,7 @@ document.addEventListener('visibilitychange', async () => {
   if (results.opfs === 'good') {
     await refreshData();
     await refreshMods();
+    await refreshGametypes();
     await refreshCustomMaps();
   } else {
     updatePlay();

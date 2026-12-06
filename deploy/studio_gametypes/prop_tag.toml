@@ -1,0 +1,327 @@
+# OpenCE Lua 5.4 Studio Gametype Bundle (Network v44 Compatible)
+# Drop into gametypes/ or push via PUT /api/gametypes/prop_tag
+base = "team_slayer"
+name = "Prop Tag"
+
+[universal]
+teams = true
+score_to_win = 4
+lives = 0
+respawn_time = 5
+respawn_time_growth = 0
+suicide_penalty = 0
+health = 100
+weapon_set = "normal"
+vehicle_set = "default"
+radar = false
+friend_indicators = true
+infinite_grenades = false
+no_shields = false
+invisible = false
+vehicle_riding = true
+odd_man_out = true
+generic_equipment = false
+
+[options]
+time_limit = 15
+friendly_fire = "off"
+friendly_fire_penalty = 0
+vehicle_respawn_time = 30
+auto_team_balance = true
+radar_players = "all"
+team_vehicles = "gametype"
+loadout = "custom"
+primary_weapon = "assault_rifle"
+secondary_weapon = "pistol"
+no_map_weapons = true
+hardcore = false
+force_team_spawns = false
+
+[slayer]
+no_death_bonus = false
+no_kill_penalty = false
+kill_in_order = false
+
+[studio]
+description = "Prop Hunt variant: caught Props immediately convert into Hunters until the final Prop is tagged!"
+author = "OpenCE Studio"
+sapp_compat = false
+
+[script]
+lua = '''
+-- Prop Hunt 2.0 (100% Pure Lua on Msg 108/109)
+local CFG = {
+  hide_seconds = 30,
+  seek_seconds = 180,
+  prop_team = 1, -- starting prop team (swaps every round)
+  hunter_miss_penalty = 0.08,
+  auto_taunt_sec = 20,
+  escape_cooldown = 20,
+  convert_caught_props = true,
+  mimic_ffa = false,
+}
+local catalog = {}
+local round_num = 0
+local phase = 'idle'
+local phase_end = 0
+local round_ending = false
+local score_to_win = 3
+
+local function prop_team_now()
+  return ((round_num % 2 == 1) and CFG.prop_team) or (1 - CFG.prop_team)
+end
+
+local function apply_prop_disguise(pl, tag, label, rad, keep_lock)
+  if not pl:set_model(tag, {
+    locked = keep_lock and pl.data.locked or false,
+    yaw = pl.data.locked_yaw or (function() local px, py = pl:aim_dir(); return math.atan(py or 0, px or 1) end)(),
+    slope_align = (pl.data.slope == nil) and true or pl.data.slope,
+    third_person = true,
+  }) then
+    return false
+  end
+  pl.data.prop_tag = tag
+  pl.data.prop_label = label or tag
+  pl.data.prop_radius = rad or 0.7
+  if pl.data.slope == nil then pl.data.slope = true end
+  local spd = math.max(0.75, math.min(1.25, 1.15 - (pl.data.prop_radius or 0.7) * 0.14))
+  if (match.seconds() < (pl.data.escape_until or 0)) then spd = spd * 1.45 end
+  pl:set_speed(spd)
+  pl:hud_text(string.format('Prop: %s | [E] Copy [Q] Lock [G] Escape !slope', pl.data.prop_label))
+  return true
+end
+
+local function toggle_lock(pl)
+  if not pl:alive() or not pl.data.prop_tag then return end
+  pl.data.locked = not pl.data.locked
+  local dx, dy = pl:aim_dir()
+  pl.data.locked_yaw = math.atan(dy or 0, dx or 1)
+  pl:set_walk_locked(pl.data.locked)
+  apply_prop_disguise(pl, pl.data.prop_tag, pl.data.prop_label, pl.data.prop_radius, true)
+  pl:chat(pl.data.locked and 'Prop LOCKED' or 'Prop UNLOCKED')
+end
+
+local function trigger_escape(pl)
+  if CFG.mimic_ffa or not pl:alive() then return end
+  local ok, rem = pl:cooldown('ph_escape', CFG.escape_cooldown)
+  if not ok then pl:chat(string.format('Escape Burst cooldown %.1fs', rem)); return end
+  pl.data.escape_until = match.seconds() + 3.0
+  pl:set_speed(1.55)
+  pl:play_sound('teleporter')
+  pl:hud_text('ESCAPE BURST! (3s)')
+  timer.after(3.0, function() if pl:alive() and pl.data.prop_tag then apply_prop_disguise(pl, pl.data.prop_tag, pl.data.prop_label, pl.data.prop_radius, true) end end)
+end
+
+local function random_prop(pl)
+  if #catalog == 0 then return end
+  local pick = catalog[math.random(1, #catalog)]
+  apply_prop_disguise(pl, pick.tag, pick.label, pick.radius, false)
+end
+
+local function start_round()
+  round_num = round_num + 1
+  round_ending = false
+  catalog = map.scenery_catalog()
+  local plist = world.players()
+  for idx, pl in ipairs(plist) do
+    pl:clear_model()
+    pl:freeze(false)
+    pl.data.elim = false
+    pl.data.converted = false
+    pl.data.locked = false
+    if CFG.convert_caught_props and not CFG.mimic_ffa then
+      pl:set_team((idx % 2 == 1) and CFG.prop_team or (1 - CFG.prop_team))
+    end
+  end
+  if CFG.mimic_ffa then
+    phase = 'live'
+    phase_end = match.seconds() + 300
+    match.set_timer(300, { warn = 15 })
+    match.broadcast('MIMIC SLAYER FFA! [E] Disguise as Scenery, [Q] Lock, Fire to ambush!')
+    return
+  end
+  phase = 'hide'
+  phase_end = match.seconds() + CFG.hide_seconds
+  match.set_timer(CFG.hide_seconds, { warn = 5 })
+  local pteam = prop_team_now()
+  for _, pl in ipairs(world.players()) do
+    if pl:team() ~= pteam and pl:alive() then
+      pl:freeze(true)
+      pl:set_speed(0.0)
+      pl:hud_text('HIDING PHASE: Wait for Props to hide!')
+    end
+  end
+  match.broadcast(string.format('Round %d: %s Props HIDE (%ds)! [E] Copy [Q] Lock [G] Escape !props',
+    round_num, pteam == 0 and 'Red' or 'Blue', CFG.hide_seconds))
+end
+
+studio.on('match_start', function()
+  start_round()
+end)
+
+studio.on('player_pre_spawn', function(pl)
+  if CFG.mimic_ffa or phase ~= 'live' or CFG.convert_caught_props then return true end
+  return not pl.data.elim
+end)
+
+studio.on('player_spawn', function(pl)
+  pl.data.elim = false
+  local is_prop = CFG.mimic_ffa or (pl:team() == prop_team_now() and not pl.data.converted)
+  if CFG.mimic_ffa then
+    pl:set_max_vitality(1.0, 1.0)
+    pl:set_camera('third_person')
+    random_prop(pl)
+  elseif is_prop then
+    pl:strip_weapons()
+    pl:give_grenades(0, 0)
+    pl:set_allow_pickups(false)
+    pl:set_allow_vehicles(false)
+    pl:set_max_vitality(1.0, 0.0)
+    pl:set_camera('third_person')
+    random_prop(pl)
+  else
+    pl:clear_model()
+    pl:set_camera('first_person')
+    pl:set_max_vitality(1.0, 1.0)
+    pl:set_speed(1.08)
+    pl:strip_weapons()
+    pl:give_weapon('assault_rifle', { slot=2 })
+    pl:give_weapon('shotgun', { slot=0 })
+    if phase == 'hide' then pl:freeze(true) end
+  end
+end)
+
+studio.on('input_edge', function(pl, key)
+  if not pl:alive() then return end
+  local is_prop = CFG.mimic_ffa or (pl:team() == prop_team_now() and not pl.data.converted)
+  if not is_prop then return end
+  if key == 'action' then
+    local ex, ey, ez = pl:eye_pos()
+    local dx, dy, dz = pl:aim_dir()
+    local hit = world.raycast(ex, ey, ez, dx, dy, dz, 9.0, pl.slot)
+    local copied = false
+    if hit and hit.tag and hit.tag ~= '' then
+      local short = string.match(hit.tag, '([^\\]+)$') or hit.tag
+      copied = apply_prop_disguise(pl, hit.tag, short, 0.7, false)
+      if copied then pl:chat('Copied prop: ' .. short) end
+    end
+    if not copied and #catalog > 0 then
+      local cur = (pl.data.cat_idx or 0) % #catalog + 1
+      pl.data.cat_idx = cur
+      local pick = catalog[cur]
+      apply_prop_disguise(pl, pick.tag, pick.label, pick.radius, false)
+    end
+  elseif key == 'flashlight' and pl.data.prop_tag then
+    toggle_lock(pl)
+  elseif key == 'grenade' and not CFG.mimic_ffa then
+    trigger_escape(pl)
+  elseif key == 'fire' then
+    if CFG.mimic_ffa and pl.data.prop_tag then
+      pl:clear_model(); pl:set_walk_locked(false)
+    elseif not CFG.mimic_ffa and pl:cooldown('ph_taunt', 4.0) then
+      pl:play_sound('')
+    end
+  end
+end)
+
+studio.on('chat', function(pl, msg)
+  local lc = string.lower(msg)
+  local is_prop = CFG.mimic_ffa or (pl:team() == prop_team_now() and not pl.data.converted)
+  if lc == '!props' then
+    local names = {}
+    for i = 1, math.min(10, #catalog) do table.insert(names, i .. ':' .. catalog[i].label) end
+    pl:chat('Props: ' .. table.concat(names, ', '))
+    return true
+  elseif lc == '!lock' and is_prop then
+    toggle_lock(pl)
+    return true
+  elseif lc == '!slope' and is_prop then
+    pl.data.slope = not pl.data.slope
+    if pl.data.prop_tag then apply_prop_disguise(pl, pl.data.prop_tag, pl.data.prop_label, pl.data.prop_radius, true) end
+    pl:chat('Ground slope align: ' .. (pl.data.slope and 'ON' or 'OFF'))
+    return true
+  elseif lc == '!escape' and is_prop and not CFG.mimic_ffa then
+    trigger_escape(pl)
+    return true
+  elseif string.sub(lc, 1, 6) == '!prop ' and is_prop and #catalog > 0 then
+    local n = tonumber(string.sub(lc, 7))
+    if n and catalog[n] then
+      apply_prop_disguise(pl, catalog[n].tag, catalog[n].label, catalog[n].radius, false)
+    end
+    return true
+  end
+end)
+
+studio.on('weapon_fire', function(pl)
+  if CFG.mimic_ffa or phase ~= 'live' or pl:team() == prop_team_now() then return end
+  if CFG.hunter_miss_penalty > 0 and (match.tick() - (pl.data.last_hit_tick or -99)) > 4 then
+    local hp = pl:health() - CFG.hunter_miss_penalty
+    if hp <= 0 then pl:kill() else pl:set_health(hp) end
+  end
+end)
+
+studio.on('damage_pre', function(ev)
+  if ev.attacker then ev.attacker.data.last_hit_tick = match.tick() end
+  if CFG.mimic_ffa and ev.victim then ev.victim:clear_model(); ev.victim:set_walk_locked(false) end
+end)
+
+studio.on('kill', function(k, v)
+  if not v or CFG.mimic_ffa then return end
+  v:clear_model(); v:set_walk_locked(false)
+  if phase == 'live' and v:team() == prop_team_now() then
+    if CFG.convert_caught_props then
+      v.data.converted = true
+      v:set_team(1 - prop_team_now())
+      match.broadcast(v.name .. ' was caught and became a HUNTER!')
+    else
+      v.data.elim = true
+    end
+  end
+end)
+
+timer.every(1.0, function()
+  if CFG.mimic_ffa or round_ending then return end
+  local now = match.seconds()
+  local pteam = prop_team_now()
+  if phase == 'hide' and now >= phase_end then
+    phase = 'live'
+    phase_end = now + CFG.seek_seconds
+    match.set_timer(CFG.seek_seconds, { warn = 15 })
+    for _, pl in ipairs(world.players()) do
+      pl:freeze(false)
+      if pl:team() ~= pteam then pl:set_speed(1.08); pl:hud_text('SEEK PHASE: Hunt the Props!') end
+    end
+    match.broadcast('GO! Hunters released — find the Props!')
+  elseif phase == 'live' then
+    if now >= phase_end then
+      round_ending = true
+      match.end_round(pteam, 'Props Survived')
+      timer.after(1.5, start_round)
+      return
+    end
+    local alive_props, alive_hunters = 0, 0
+    for _, pl in ipairs(world.players()) do
+      if pl:alive() and not pl.data.elim then
+        if pl:team() == pteam then alive_props = alive_props + 1 else alive_hunters = alive_hunters + 1 end
+      end
+    end
+    if alive_props == 0 and #world.players() >= 2 then
+      round_ending = true
+      match.end_round(1 - pteam, 'All Props Found')
+      timer.after(1.5, start_round)
+    end
+  end
+end)
+
+if CFG.auto_taunt_sec > 0 and not CFG.mimic_ffa then
+  timer.every(CFG.auto_taunt_sec, function()
+    if phase ~= 'live' then return end
+    local pteam = prop_team_now()
+    for _, pl in ipairs(world.players()) do
+      if pl:alive() and pl:team() == pteam then pl:play_sound('') end
+    end
+  end)
+end
+'''
+
+# @studio-state: eyJtZXRhIjp7ImlkIjoicHJvcF90YWciLCJuYW1lIjoiUHJvcCBUYWciLCJhdXRob3IiOiJPcGVuQ0UgU3R1ZGlvIiwidmVyc2lvbiI6IjEuMC4wIiwiZGVzY3JpcHRpb24iOiJQcm9wIEh1bnQgdmFyaWFudDogY2F1Z2h0IFByb3BzIGltbWVkaWF0ZWx5IGNvbnZlcnQgaW50byBIdW50ZXJzIHVudGlsIHRoZSBmaW5hbCBQcm9wIGlzIHRhZ2dlZCEiLCJ0YWdzIjpbInByb3BfaHVudCIsInByb3BfdGFnIiwibHVhIl19LCJ0YXJnZXQiOiJtcCIsImJhc2UiOiJ0ZWFtX3NsYXllciIsInVuaXZlcnNhbCI6eyJ0ZWFtcyI6dHJ1ZSwic2NvcmVUb1dpbiI6NCwibGl2ZXMiOjAsInJlc3Bhd25UaW1lIjo1LCJyZXNwYXduVGltZUdyb3d0aCI6MCwic3VpY2lkZVBlbmFsdHkiOjAsImhlYWx0aCI6MTAwLCJ3ZWFwb25TZXQiOiJub3JtYWwiLCJ2ZWhpY2xlU2V0IjoiZGVmYXVsdCIsInJhZGFyIjpmYWxzZSwiZnJpZW5kSW5kaWNhdG9ycyI6dHJ1ZSwiaW5maW5pdGVHcmVuYWRlcyI6ZmFsc2UsIm5vU2hpZWxkcyI6ZmFsc2UsImFsd2F5c0ludmlzaWJsZSI6ZmFsc2UsInZlaGljbGVSaWRpbmciOnRydWUsIm9kZE1hbk91dCI6dHJ1ZSwiZ2VuZXJpY0VxdWlwbWVudCI6ZmFsc2V9LCJvcHRpb25zIjp7InRpbWVMaW1pdCI6MTUsImZyaWVuZGx5RmlyZSI6Im9mZiIsImZyaWVuZGx5RmlyZVBlbmFsdHkiOjAsInZlaGljbGVSZXNwYXduVGltZSI6MzAsImF1dG9UZWFtQmFsYW5jZSI6dHJ1ZSwicmFkYXJQbGF5ZXJzIjoiYWxsIiwibG9hZG91dCI6ImN1c3RvbSIsInByaW1hcnlXZWFwb24iOiJhc3NhdWx0X3JpZmxlIiwic2Vjb25kYXJ5V2VhcG9uIjoicGlzdG9sIiwibm9NYXBXZWFwb25zIjp0cnVlLCJoYXJkY29yZSI6ZmFsc2UsImZvcmNlVGVhbVNwYXducyI6ZmFsc2UsInRlYW1WZWhpY2xlcyI6ImdhbWV0eXBlIn0sImNoZWF0cyI6eyJzdGFydGluZ0NsaXAiOi0xLCJzdGFydGluZ1Jlc2VydmUiOi0xLCJpbmZpbml0ZUFtbW8iOmZhbHNlLCJib3R0b21sZXNzQ2xpcCI6ZmFsc2UsIm5vRmFsbERhbWFnZSI6ZmFsc2UsInJlZmxleGl2ZURhbWFnZSI6ZmFsc2UsImhlYWRzaG90SW5zdGFraWxsIjpmYWxzZX0sImVuZ2luZSI6eyJzbGF5ZXIiOnsibm9EZWF0aEJvbnVzIjpmYWxzZSwibm9LaWxsUGVuYWx0eSI6ZmFsc2UsImtpbGxJbk9yZGVyIjpmYWxzZX0sImN0ZiI6eyJhc3NhdWx0IjpmYWxzZSwicmVzZXRPbkNhcHR1cmUiOmZhbHNlLCJmbGFnTXVzdFJlc2V0IjpmYWxzZSwiZmxhZ0F0SG9tZVRvU2NvcmUiOnRydWUsInNpbmdsZUZsYWdUaW1lIjoxODAsImtpbGxzU2NvcmUiOmZhbHNlLCJwb2ludHNQZXJDYXB0dXJlIjo1fSwia2luZyI6eyJtb3ZpbmdIaWxsIjpmYWxzZSwibXVsdGlIaWxsIjoxfSwib2RkYmFsbCI6eyJyYW5kb21TdGFydCI6dHJ1ZSwiYmFsbFNwYXduRGVsYXkiOnRydWUsInNwZWVkV2l0aEJhbGwiOiJub3JtYWwiLCJ0cmFpdFdpdGhCYWxsIjoibm9uZSIsInRyYWl0V2l0aG91dEJhbGwiOiJub25lIiwiYmFsbFNwYXduQ291bnQiOjF9LCJyYWNlIjp7InJhY2VUeXBlIjoibm9ybWFsIiwidGVhbVNjb3JpbmciOiJtaW5pbXVtIn19LCJyb2xlQXNzaWdubWVudCI6InNpbmdsZSIsImp1Z2dlcm5hdXRSb2xlIjoiIiwicm9sZXMiOlt7ImlkIjoic3RhbmRhcmQiLCJsYWJlbCI6IlNwYXJ0YW4iLCJjaGF0Q29tbWFuZCI6IiFjbGFzcyBzdGFuZGFyZCIsImlzRGVmYXVsdCI6dHJ1ZSwic3BlZWQiOjEsIm1heFNoaWVsZHMiOjEsImhlYWx0aCI6MSwiYWN0aXZlQ2FtbyI6MCwiZGFtYWdlTXVsdCI6MSwibWVsZWVNdWx0IjoxLCJwcmltYXJ5V2VhcG9uIjoiYXNzYXVsdF9yaWZsZSIsInNlY29uZGFyeVdlYXBvbiI6InBpc3RvbCIsImZyYWdHcmVuYWRlcyI6MiwicGxhc21hR3JlbmFkZXMiOjAsInN0YXJ0aW5nQ2xpcCI6LTEsInN0YXJ0aW5nUmVzZXJ2ZSI6LTEsImhlYWRzaG90SW5zdGFraWxsIjpmYWxzZSwidGFyZ2V0TmF2cG9pbnQiOmZhbHNlLCJhbGxvd1ZlaGljbGVzIjp0cnVlLCJhbGxvd1BpY2t1cHMiOnRydWUsImFybW9yQ29sb3IiOiIjMjg5NmZmIn1dLCJzaG9wIjpbXSwicmVtYXBzIjpbXSwiem9uZXMiOltdLCJmb3JnZVByb3BzIjpbXSwidHJpZ2dlcnMiOltdLCJtdXRhdG9ycyI6W3siaWQiOiJncmFwcGxlX2hvb2siLCJlbmFibGVkIjpmYWxzZSwicGFyYW1zIjp7InJhbmdlIjoyNCwicHVsbFNwZWVkIjowLjQ1LCJjb29sZG93biI6My41fX0seyJpZCI6ImRvdWJsZV9qdW1wIiwiZW5hYmxlZCI6ZmFsc2UsInBhcmFtcyI6eyJib29zdFoiOjAuMjQsImZvcndhcmRQdXNoIjowLjE2LCJjb29sZG93biI6Mi41fX0seyJpZCI6InNocmlua2luZ19zdG9ybSIsImVuYWJsZWQiOmZhbHNlLCJwYXJhbXMiOnsic3RhcnRSYWRpdXMiOjY1LCJtaW5SYWRpdXMiOjgsInNocmlua1BlclNlYyI6MC40NSwiZHBzIjowLjE4fX0seyJpZCI6InZhbXBpcmljX2tpbGxzIiwiZW5hYmxlZCI6ZmFsc2UsInBhcmFtcyI6eyJzaGllbGRSZXN0b3JlIjowLjYsImhlYWx0aFJlc3RvcmUiOjAuNH19LHsiaWQiOiJoZWFkc2hvdF9ib251cyIsImVuYWJsZWQiOmZhbHNlLCJwYXJhbXMiOnsiZW5hYmxlZEdsb2JhbCI6dHJ1ZX19LHsiaWQiOiJraWxsc3RyZWFrX2Ryb3BzIiwiZW5hYmxlZCI6ZmFsc2UsInBhcmFtcyI6eyJzdHJlYWtSZXEiOjMsInJld2FyZFRhZyI6Im92ZXJzaGllbGQifX0seyJpZCI6InNjYWxlX21hZG5lc3MiLCJlbmFibGVkIjpmYWxzZSwicGFyYW1zIjp7ImJhc2VTY2FsZSI6MC42NSwic2NhbGVQZXJLaWxsIjowLjEyLCJtYXhTY2FsZSI6MS42NX19LHsiaWQiOiJsb3dfZ3Jhdml0eSIsImVuYWJsZWQiOmZhbHNlLCJwYXJhbXMiOnsiZ3Jhdml0eU11bHQiOjAuNDIsIm5vRmFsbERhbWFnZSI6dHJ1ZX19LHsiaWQiOiJzbWFzaF9rbm9ja2JhY2siLCJlbmFibGVkIjpmYWxzZSwicGFyYW1zIjp7ImltcHVsc2VTdHJlbmd0aCI6MC4yOH19LHsiaWQiOiJzcGF3bl9wcm90ZWN0aW9uIiwiZW5hYmxlZCI6ZmFsc2UsInBhcmFtcyI6eyJzZWNvbmRzIjozfX0seyJpZCI6ImZvcmdlX2NvdmVyX3BhY2siLCJlbmFibGVkIjpmYWxzZSwicGFyYW1zIjp7InNwcmVhZCI6NS41LCJzY2FsZSI6MX19LHsiaWQiOiJ0aGlyZF9wZXJzb25fY2FtIiwiZW5hYmxlZCI6ZmFsc2UsInBhcmFtcyI6eyJkZWZhdWx0VGhpcmRQZXJzb24iOnRydWV9fV0sInNjcmlwdCI6eyJtb2RlIjoiY3VzdG9tIiwiY3VzdG9tTHVhIjoiLS0gUHJvcCBIdW50IDIuMCAoMTAwJSBQdXJlIEx1YSBvbiBNc2cgMTA4LzEwOSlcbmxvY2FsIENGRyA9IHtcbiAgaGlkZV9zZWNvbmRzID0gMzAsXG4gIHNlZWtfc2Vjb25kcyA9IDE4MCxcbiAgcHJvcF90ZWFtID0gMSwgLS0gc3RhcnRpbmcgcHJvcCB0ZWFtIChzd2FwcyBldmVyeSByb3VuZClcbiAgaHVudGVyX21pc3NfcGVuYWx0eSA9IDAuMDgsXG4gIGF1dG9fdGF1bnRfc2VjID0gMjAsXG4gIGVzY2FwZV9jb29sZG93biA9IDIwLFxuICBjb252ZXJ0X2NhdWdodF9wcm9wcyA9IHRydWUsXG4gIG1pbWljX2ZmYSA9IGZhbHNlLFxufVxubG9jYWwgY2F0YWxvZyA9IHt9XG5sb2NhbCByb3VuZF9udW0gPSAwXG5sb2NhbCBwaGFzZSA9ICdpZGxlJ1xubG9jYWwgcGhhc2VfZW5kID0gMFxubG9jYWwgcm91bmRfZW5kaW5nID0gZmFsc2VcbmxvY2FsIHNjb3JlX3RvX3dpbiA9IDNcblxubG9jYWwgZnVuY3Rpb24gcHJvcF90ZWFtX25vdygpXG4gIHJldHVybiAoKHJvdW5kX251bSAlIDIgPT0gMSkgYW5kIENGRy5wcm9wX3RlYW0pIG9yICgxIC0gQ0ZHLnByb3BfdGVhbSlcbmVuZFxuXG5sb2NhbCBmdW5jdGlvbiBhcHBseV9wcm9wX2Rpc2d1aXNlKHBsLCB0YWcsIGxhYmVsLCByYWQsIGtlZXBfbG9jaylcbiAgaWYgbm90IHBsOnNldF9tb2RlbCh0YWcsIHtcbiAgICBsb2NrZWQgPSBrZWVwX2xvY2sgYW5kIHBsLmRhdGEubG9ja2VkIG9yIGZhbHNlLFxuICAgIHlhdyA9IHBsLmRhdGEubG9ja2VkX3lhdyBvciAoZnVuY3Rpb24oKSBsb2NhbCBweCwgcHkgPSBwbDphaW1fZGlyKCk7IHJldHVybiBtYXRoLmF0YW4ocHkgb3IgMCwgcHggb3IgMSkgZW5kKSgpLFxuICAgIHNsb3BlX2FsaWduID0gKHBsLmRhdGEuc2xvcGUgPT0gbmlsKSBhbmQgdHJ1ZSBvciBwbC5kYXRhLnNsb3BlLFxuICAgIHRoaXJkX3BlcnNvbiA9IHRydWUsXG4gIH0pIHRoZW5cbiAgICByZXR1cm4gZmFsc2VcbiAgZW5kXG4gIHBsLmRhdGEucHJvcF90YWcgPSB0YWdcbiAgcGwuZGF0YS5wcm9wX2xhYmVsID0gbGFiZWwgb3IgdGFnXG4gIHBsLmRhdGEucHJvcF9yYWRpdXMgPSByYWQgb3IgMC43XG4gIGlmIHBsLmRhdGEuc2xvcGUgPT0gbmlsIHRoZW4gcGwuZGF0YS5zbG9wZSA9IHRydWUgZW5kXG4gIGxvY2FsIHNwZCA9IG1hdGgubWF4KDAuNzUsIG1hdGgubWluKDEuMjUsIDEuMTUgLSAocGwuZGF0YS5wcm9wX3JhZGl1cyBvciAwLjcpICogMC4xNCkpXG4gIGlmIChtYXRjaC5zZWNvbmRzKCkgPCAocGwuZGF0YS5lc2NhcGVfdW50aWwgb3IgMCkpIHRoZW4gc3BkID0gc3BkICogMS40NSBlbmRcbiAgcGw6c2V0X3NwZWVkKHNwZClcbiAgcGw6aHVkX3RleHQoc3RyaW5nLmZvcm1hdCgnUHJvcDogJXMgfCBbRV0gQ29weSBbUV0gTG9jayBbR10gRXNjYXBlICFzbG9wZScsIHBsLmRhdGEucHJvcF9sYWJlbCkpXG4gIHJldHVybiB0cnVlXG5lbmRcblxubG9jYWwgZnVuY3Rpb24gdG9nZ2xlX2xvY2socGwpXG4gIGlmIG5vdCBwbDphbGl2ZSgpIG9yIG5vdCBwbC5kYXRhLnByb3BfdGFnIHRoZW4gcmV0dXJuIGVuZFxuICBwbC5kYXRhLmxvY2tlZCA9IG5vdCBwbC5kYXRhLmxvY2tlZFxuICBsb2NhbCBkeCwgZHkgPSBwbDphaW1fZGlyKClcbiAgcGwuZGF0YS5sb2NrZWRfeWF3ID0gbWF0aC5hdGFuKGR5IG9yIDAsIGR4IG9yIDEpXG4gIHBsOnNldF93YWxrX2xvY2tlZChwbC5kYXRhLmxvY2tlZClcbiAgYXBwbHlfcHJvcF9kaXNndWlzZShwbCwgcGwuZGF0YS5wcm9wX3RhZywgcGwuZGF0YS5wcm9wX2xhYmVsLCBwbC5kYXRhLnByb3BfcmFkaXVzLCB0cnVlKVxuICBwbDpjaGF0KHBsLmRhdGEubG9ja2VkIGFuZCAnUHJvcCBMT0NLRUQnIG9yICdQcm9wIFVOTE9DS0VEJylcbmVuZFxuXG5sb2NhbCBmdW5jdGlvbiB0cmlnZ2VyX2VzY2FwZShwbClcbiAgaWYgQ0ZHLm1pbWljX2ZmYSBvciBub3QgcGw6YWxpdmUoKSB0aGVuIHJldHVybiBlbmRcbiAgbG9jYWwgb2ssIHJlbSA9IHBsOmNvb2xkb3duKCdwaF9lc2NhcGUnLCBDRkcuZXNjYXBlX2Nvb2xkb3duKVxuICBpZiBub3Qgb2sgdGhlbiBwbDpjaGF0KHN0cmluZy5mb3JtYXQoJ0VzY2FwZSBCdXJzdCBjb29sZG93biAlLjFmcycsIHJlbSkpOyByZXR1cm4gZW5kXG4gIHBsLmRhdGEuZXNjYXBlX3VudGlsID0gbWF0Y2guc2Vjb25kcygpICsgMy4wXG4gIHBsOnNldF9zcGVlZCgxLjU1KVxuICBwbDpwbGF5X3NvdW5kKCd0ZWxlcG9ydGVyJylcbiAgcGw6aHVkX3RleHQoJ0VTQ0FQRSBCVVJTVCEgKDNzKScpXG4gIHRpbWVyLmFmdGVyKDMuMCwgZnVuY3Rpb24oKSBpZiBwbDphbGl2ZSgpIGFuZCBwbC5kYXRhLnByb3BfdGFnIHRoZW4gYXBwbHlfcHJvcF9kaXNndWlzZShwbCwgcGwuZGF0YS5wcm9wX3RhZywgcGwuZGF0YS5wcm9wX2xhYmVsLCBwbC5kYXRhLnByb3BfcmFkaXVzLCB0cnVlKSBlbmQgZW5kKVxuZW5kXG5cbmxvY2FsIGZ1bmN0aW9uIHJhbmRvbV9wcm9wKHBsKVxuICBpZiAjY2F0YWxvZyA9PSAwIHRoZW4gcmV0dXJuIGVuZFxuICBsb2NhbCBwaWNrID0gY2F0YWxvZ1ttYXRoLnJhbmRvbSgxLCAjY2F0YWxvZyldXG4gIGFwcGx5X3Byb3BfZGlzZ3Vpc2UocGwsIHBpY2sudGFnLCBwaWNrLmxhYmVsLCBwaWNrLnJhZGl1cywgZmFsc2UpXG5lbmRcblxubG9jYWwgZnVuY3Rpb24gc3RhcnRfcm91bmQoKVxuICByb3VuZF9udW0gPSByb3VuZF9udW0gKyAxXG4gIHJvdW5kX2VuZGluZyA9IGZhbHNlXG4gIGNhdGFsb2cgPSBtYXAuc2NlbmVyeV9jYXRhbG9nKClcbiAgbG9jYWwgcGxpc3QgPSB3b3JsZC5wbGF5ZXJzKClcbiAgZm9yIGlkeCwgcGwgaW4gaXBhaXJzKHBsaXN0KSBkb1xuICAgIHBsOmNsZWFyX21vZGVsKClcbiAgICBwbDpmcmVlemUoZmFsc2UpXG4gICAgcGwuZGF0YS5lbGltID0gZmFsc2VcbiAgICBwbC5kYXRhLmNvbnZlcnRlZCA9IGZhbHNlXG4gICAgcGwuZGF0YS5sb2NrZWQgPSBmYWxzZVxuICAgIGlmIENGRy5jb252ZXJ0X2NhdWdodF9wcm9wcyBhbmQgbm90IENGRy5taW1pY19mZmEgdGhlblxuICAgICAgcGw6c2V0X3RlYW0oKGlkeCAlIDIgPT0gMSkgYW5kIENGRy5wcm9wX3RlYW0gb3IgKDEgLSBDRkcucHJvcF90ZWFtKSlcbiAgICBlbmRcbiAgZW5kXG4gIGlmIENGRy5taW1pY19mZmEgdGhlblxuICAgIHBoYXNlID0gJ2xpdmUnXG4gICAgcGhhc2VfZW5kID0gbWF0Y2guc2Vjb25kcygpICsgMzAwXG4gICAgbWF0Y2guc2V0X3RpbWVyKDMwMCwgeyB3YXJuID0gMTUgfSlcbiAgICBtYXRjaC5icm9hZGNhc3QoJ01JTUlDIFNMQVlFUiBGRkEhIFtFXSBEaXNndWlzZSBhcyBTY2VuZXJ5LCBbUV0gTG9jaywgRmlyZSB0byBhbWJ1c2ghJylcbiAgICByZXR1cm5cbiAgZW5kXG4gIHBoYXNlID0gJ2hpZGUnXG4gIHBoYXNlX2VuZCA9IG1hdGNoLnNlY29uZHMoKSArIENGRy5oaWRlX3NlY29uZHNcbiAgbWF0Y2guc2V0X3RpbWVyKENGRy5oaWRlX3NlY29uZHMsIHsgd2FybiA9IDUgfSlcbiAgbG9jYWwgcHRlYW0gPSBwcm9wX3RlYW1fbm93KClcbiAgZm9yIF8sIHBsIGluIGlwYWlycyh3b3JsZC5wbGF5ZXJzKCkpIGRvXG4gICAgaWYgcGw6dGVhbSgpIH49IHB0ZWFtIGFuZCBwbDphbGl2ZSgpIHRoZW5cbiAgICAgIHBsOmZyZWV6ZSh0cnVlKVxuICAgICAgcGw6c2V0X3NwZWVkKDAuMClcbiAgICAgIHBsOmh1ZF90ZXh0KCdISURJTkcgUEhBU0U6IFdhaXQgZm9yIFByb3BzIHRvIGhpZGUhJylcbiAgICBlbmRcbiAgZW5kXG4gIG1hdGNoLmJyb2FkY2FzdChzdHJpbmcuZm9ybWF0KCdSb3VuZCAlZDogJXMgUHJvcHMgSElERSAoJWRzKSEgW0VdIENvcHkgW1FdIExvY2sgW0ddIEVzY2FwZSAhcHJvcHMnLFxuICAgIHJvdW5kX251bSwgcHRlYW0gPT0gMCBhbmQgJ1JlZCcgb3IgJ0JsdWUnLCBDRkcuaGlkZV9zZWNvbmRzKSlcbmVuZFxuXG5zdHVkaW8ub24oJ21hdGNoX3N0YXJ0JywgZnVuY3Rpb24oKVxuICBzdGFydF9yb3VuZCgpXG5lbmQpXG5cbnN0dWRpby5vbigncGxheWVyX3ByZV9zcGF3bicsIGZ1bmN0aW9uKHBsKVxuICBpZiBDRkcubWltaWNfZmZhIG9yIHBoYXNlIH49ICdsaXZlJyBvciBDRkcuY29udmVydF9jYXVnaHRfcHJvcHMgdGhlbiByZXR1cm4gdHJ1ZSBlbmRcbiAgcmV0dXJuIG5vdCBwbC5kYXRhLmVsaW1cbmVuZClcblxuc3R1ZGlvLm9uKCdwbGF5ZXJfc3Bhd24nLCBmdW5jdGlvbihwbClcbiAgcGwuZGF0YS5lbGltID0gZmFsc2VcbiAgbG9jYWwgaXNfcHJvcCA9IENGRy5taW1pY19mZmEgb3IgKHBsOnRlYW0oKSA9PSBwcm9wX3RlYW1fbm93KCkgYW5kIG5vdCBwbC5kYXRhLmNvbnZlcnRlZClcbiAgaWYgQ0ZHLm1pbWljX2ZmYSB0aGVuXG4gICAgcGw6c2V0X21heF92aXRhbGl0eSgxLjAsIDEuMClcbiAgICBwbDpzZXRfY2FtZXJhKCd0aGlyZF9wZXJzb24nKVxuICAgIHJhbmRvbV9wcm9wKHBsKVxuICBlbHNlaWYgaXNfcHJvcCB0aGVuXG4gICAgcGw6c3RyaXBfd2VhcG9ucygpXG4gICAgcGw6Z2l2ZV9ncmVuYWRlcygwLCAwKVxuICAgIHBsOnNldF9hbGxvd19waWNrdXBzKGZhbHNlKVxuICAgIHBsOnNldF9hbGxvd192ZWhpY2xlcyhmYWxzZSlcbiAgICBwbDpzZXRfbWF4X3ZpdGFsaXR5KDEuMCwgMC4wKVxuICAgIHBsOnNldF9jYW1lcmEoJ3RoaXJkX3BlcnNvbicpXG4gICAgcmFuZG9tX3Byb3AocGwpXG4gIGVsc2VcbiAgICBwbDpjbGVhcl9tb2RlbCgpXG4gICAgcGw6c2V0X2NhbWVyYSgnZmlyc3RfcGVyc29uJylcbiAgICBwbDpzZXRfbWF4X3ZpdGFsaXR5KDEuMCwgMS4wKVxuICAgIHBsOnNldF9zcGVlZCgxLjA4KVxuICAgIHBsOnN0cmlwX3dlYXBvbnMoKVxuICAgIHBsOmdpdmVfd2VhcG9uKCdhc3NhdWx0X3JpZmxlJywgeyBzbG90PTIgfSlcbiAgICBwbDpnaXZlX3dlYXBvbignc2hvdGd1bicsIHsgc2xvdD0wIH0pXG4gICAgaWYgcGhhc2UgPT0gJ2hpZGUnIHRoZW4gcGw6ZnJlZXplKHRydWUpIGVuZFxuICBlbmRcbmVuZClcblxuc3R1ZGlvLm9uKCdpbnB1dF9lZGdlJywgZnVuY3Rpb24ocGwsIGtleSlcbiAgaWYgbm90IHBsOmFsaXZlKCkgdGhlbiByZXR1cm4gZW5kXG4gIGxvY2FsIGlzX3Byb3AgPSBDRkcubWltaWNfZmZhIG9yIChwbDp0ZWFtKCkgPT0gcHJvcF90ZWFtX25vdygpIGFuZCBub3QgcGwuZGF0YS5jb252ZXJ0ZWQpXG4gIGlmIG5vdCBpc19wcm9wIHRoZW4gcmV0dXJuIGVuZFxuICBpZiBrZXkgPT0gJ2FjdGlvbicgdGhlblxuICAgIGxvY2FsIGV4LCBleSwgZXogPSBwbDpleWVfcG9zKClcbiAgICBsb2NhbCBkeCwgZHksIGR6ID0gcGw6YWltX2RpcigpXG4gICAgbG9jYWwgaGl0ID0gd29ybGQucmF5Y2FzdChleCwgZXksIGV6LCBkeCwgZHksIGR6LCA5LjAsIHBsLnNsb3QpXG4gICAgbG9jYWwgY29waWVkID0gZmFsc2VcbiAgICBpZiBoaXQgYW5kIGhpdC50YWcgYW5kIGhpdC50YWcgfj0gJycgdGhlblxuICAgICAgbG9jYWwgc2hvcnQgPSBzdHJpbmcubWF0Y2goaGl0LnRhZywgJyhbXlxcXFxdKykkJykgb3IgaGl0LnRhZ1xuICAgICAgY29waWVkID0gYXBwbHlfcHJvcF9kaXNndWlzZShwbCwgaGl0LnRhZywgc2hvcnQsIDAuNywgZmFsc2UpXG4gICAgICBpZiBjb3BpZWQgdGhlbiBwbDpjaGF0KCdDb3BpZWQgcHJvcDogJyAuLiBzaG9ydCkgZW5kXG4gICAgZW5kXG4gICAgaWYgbm90IGNvcGllZCBhbmQgI2NhdGFsb2cgPiAwIHRoZW5cbiAgICAgIGxvY2FsIGN1ciA9IChwbC5kYXRhLmNhdF9pZHggb3IgMCkgJSAjY2F0YWxvZyArIDFcbiAgICAgIHBsLmRhdGEuY2F0X2lkeCA9IGN1clxuICAgICAgbG9jYWwgcGljayA9IGNhdGFsb2dbY3VyXVxuICAgICAgYXBwbHlfcHJvcF9kaXNndWlzZShwbCwgcGljay50YWcsIHBpY2subGFiZWwsIHBpY2sucmFkaXVzLCBmYWxzZSlcbiAgICBlbmRcbiAgZWxzZWlmIGtleSA9PSAnZmxhc2hsaWdodCcgYW5kIHBsLmRhdGEucHJvcF90YWcgdGhlblxuICAgIHRvZ2dsZV9sb2NrKHBsKVxuICBlbHNlaWYga2V5ID09ICdncmVuYWRlJyBhbmQgbm90IENGRy5taW1pY19mZmEgdGhlblxuICAgIHRyaWdnZXJfZXNjYXBlKHBsKVxuICBlbHNlaWYga2V5ID09ICdmaXJlJyB0aGVuXG4gICAgaWYgQ0ZHLm1pbWljX2ZmYSBhbmQgcGwuZGF0YS5wcm9wX3RhZyB0aGVuXG4gICAgICBwbDpjbGVhcl9tb2RlbCgpOyBwbDpzZXRfd2Fsa19sb2NrZWQoZmFsc2UpXG4gICAgZWxzZWlmIG5vdCBDRkcubWltaWNfZmZhIGFuZCBwbDpjb29sZG93bigncGhfdGF1bnQnLCA0LjApIHRoZW5cbiAgICAgIHBsOnBsYXlfc291bmQoJycpXG4gICAgZW5kXG4gIGVuZFxuZW5kKVxuXG5zdHVkaW8ub24oJ2NoYXQnLCBmdW5jdGlvbihwbCwgbXNnKVxuICBsb2NhbCBsYyA9IHN0cmluZy5sb3dlcihtc2cpXG4gIGxvY2FsIGlzX3Byb3AgPSBDRkcubWltaWNfZmZhIG9yIChwbDp0ZWFtKCkgPT0gcHJvcF90ZWFtX25vdygpIGFuZCBub3QgcGwuZGF0YS5jb252ZXJ0ZWQpXG4gIGlmIGxjID09ICchcHJvcHMnIHRoZW5cbiAgICBsb2NhbCBuYW1lcyA9IHt9XG4gICAgZm9yIGkgPSAxLCBtYXRoLm1pbigxMCwgI2NhdGFsb2cpIGRvIHRhYmxlLmluc2VydChuYW1lcywgaSAuLiAnOicgLi4gY2F0YWxvZ1tpXS5sYWJlbCkgZW5kXG4gICAgcGw6Y2hhdCgnUHJvcHM6ICcgLi4gdGFibGUuY29uY2F0KG5hbWVzLCAnLCAnKSlcbiAgICByZXR1cm4gdHJ1ZVxuICBlbHNlaWYgbGMgPT0gJyFsb2NrJyBhbmQgaXNfcHJvcCB0aGVuXG4gICAgdG9nZ2xlX2xvY2socGwpXG4gICAgcmV0dXJuIHRydWVcbiAgZWxzZWlmIGxjID09ICchc2xvcGUnIGFuZCBpc19wcm9wIHRoZW5cbiAgICBwbC5kYXRhLnNsb3BlID0gbm90IHBsLmRhdGEuc2xvcGVcbiAgICBpZiBwbC5kYXRhLnByb3BfdGFnIHRoZW4gYXBwbHlfcHJvcF9kaXNndWlzZShwbCwgcGwuZGF0YS5wcm9wX3RhZywgcGwuZGF0YS5wcm9wX2xhYmVsLCBwbC5kYXRhLnByb3BfcmFkaXVzLCB0cnVlKSBlbmRcbiAgICBwbDpjaGF0KCdHcm91bmQgc2xvcGUgYWxpZ246ICcgLi4gKHBsLmRhdGEuc2xvcGUgYW5kICdPTicgb3IgJ09GRicpKVxuICAgIHJldHVybiB0cnVlXG4gIGVsc2VpZiBsYyA9PSAnIWVzY2FwZScgYW5kIGlzX3Byb3AgYW5kIG5vdCBDRkcubWltaWNfZmZhIHRoZW5cbiAgICB0cmlnZ2VyX2VzY2FwZShwbClcbiAgICByZXR1cm4gdHJ1ZVxuICBlbHNlaWYgc3RyaW5nLnN1YihsYywgMSwgNikgPT0gJyFwcm9wICcgYW5kIGlzX3Byb3AgYW5kICNjYXRhbG9nID4gMCB0aGVuXG4gICAgbG9jYWwgbiA9IHRvbnVtYmVyKHN0cmluZy5zdWIobGMsIDcpKVxuICAgIGlmIG4gYW5kIGNhdGFsb2dbbl0gdGhlblxuICAgICAgYXBwbHlfcHJvcF9kaXNndWlzZShwbCwgY2F0YWxvZ1tuXS50YWcsIGNhdGFsb2dbbl0ubGFiZWwsIGNhdGFsb2dbbl0ucmFkaXVzLCBmYWxzZSlcbiAgICBlbmRcbiAgICByZXR1cm4gdHJ1ZVxuICBlbmRcbmVuZClcblxuc3R1ZGlvLm9uKCd3ZWFwb25fZmlyZScsIGZ1bmN0aW9uKHBsKVxuICBpZiBDRkcubWltaWNfZmZhIG9yIHBoYXNlIH49ICdsaXZlJyBvciBwbDp0ZWFtKCkgPT0gcHJvcF90ZWFtX25vdygpIHRoZW4gcmV0dXJuIGVuZFxuICBpZiBDRkcuaHVudGVyX21pc3NfcGVuYWx0eSA+IDAgYW5kIChtYXRjaC50aWNrKCkgLSAocGwuZGF0YS5sYXN0X2hpdF90aWNrIG9yIC05OSkpID4gNCB0aGVuXG4gICAgbG9jYWwgaHAgPSBwbDpoZWFsdGgoKSAtIENGRy5odW50ZXJfbWlzc19wZW5hbHR5XG4gICAgaWYgaHAgPD0gMCB0aGVuIHBsOmtpbGwoKSBlbHNlIHBsOnNldF9oZWFsdGgoaHApIGVuZFxuICBlbmRcbmVuZClcblxuc3R1ZGlvLm9uKCdkYW1hZ2VfcHJlJywgZnVuY3Rpb24oZXYpXG4gIGlmIGV2LmF0dGFja2VyIHRoZW4gZXYuYXR0YWNrZXIuZGF0YS5sYXN0X2hpdF90aWNrID0gbWF0Y2gudGljaygpIGVuZFxuICBpZiBDRkcubWltaWNfZmZhIGFuZCBldi52aWN0aW0gdGhlbiBldi52aWN0aW06Y2xlYXJfbW9kZWwoKTsgZXYudmljdGltOnNldF93YWxrX2xvY2tlZChmYWxzZSkgZW5kXG5lbmQpXG5cbnN0dWRpby5vbigna2lsbCcsIGZ1bmN0aW9uKGssIHYpXG4gIGlmIG5vdCB2IG9yIENGRy5taW1pY19mZmEgdGhlbiByZXR1cm4gZW5kXG4gIHY6Y2xlYXJfbW9kZWwoKTsgdjpzZXRfd2Fsa19sb2NrZWQoZmFsc2UpXG4gIGlmIHBoYXNlID09ICdsaXZlJyBhbmQgdjp0ZWFtKCkgPT0gcHJvcF90ZWFtX25vdygpIHRoZW5cbiAgICBpZiBDRkcuY29udmVydF9jYXVnaHRfcHJvcHMgdGhlblxuICAgICAgdi5kYXRhLmNvbnZlcnRlZCA9IHRydWVcbiAgICAgIHY6c2V0X3RlYW0oMSAtIHByb3BfdGVhbV9ub3coKSlcbiAgICAgIG1hdGNoLmJyb2FkY2FzdCh2Lm5hbWUgLi4gJyB3YXMgY2F1Z2h0IGFuZCBiZWNhbWUgYSBIVU5URVIhJylcbiAgICBlbHNlXG4gICAgICB2LmRhdGEuZWxpbSA9IHRydWVcbiAgICBlbmRcbiAgZW5kXG5lbmQpXG5cbnRpbWVyLmV2ZXJ5KDEuMCwgZnVuY3Rpb24oKVxuICBpZiBDRkcubWltaWNfZmZhIG9yIHJvdW5kX2VuZGluZyB0aGVuIHJldHVybiBlbmRcbiAgbG9jYWwgbm93ID0gbWF0Y2guc2Vjb25kcygpXG4gIGxvY2FsIHB0ZWFtID0gcHJvcF90ZWFtX25vdygpXG4gIGlmIHBoYXNlID09ICdoaWRlJyBhbmQgbm93ID49IHBoYXNlX2VuZCB0aGVuXG4gICAgcGhhc2UgPSAnbGl2ZSdcbiAgICBwaGFzZV9lbmQgPSBub3cgKyBDRkcuc2Vla19zZWNvbmRzXG4gICAgbWF0Y2guc2V0X3RpbWVyKENGRy5zZWVrX3NlY29uZHMsIHsgd2FybiA9IDE1IH0pXG4gICAgZm9yIF8sIHBsIGluIGlwYWlycyh3b3JsZC5wbGF5ZXJzKCkpIGRvXG4gICAgICBwbDpmcmVlemUoZmFsc2UpXG4gICAgICBpZiBwbDp0ZWFtKCkgfj0gcHRlYW0gdGhlbiBwbDpzZXRfc3BlZWQoMS4wOCk7IHBsOmh1ZF90ZXh0KCdTRUVLIFBIQVNFOiBIdW50IHRoZSBQcm9wcyEnKSBlbmRcbiAgICBlbmRcbiAgICBtYXRjaC5icm9hZGNhc3QoJ0dPISBIdW50ZXJzIHJlbGVhc2VkIOKAlCBmaW5kIHRoZSBQcm9wcyEnKVxuICBlbHNlaWYgcGhhc2UgPT0gJ2xpdmUnIHRoZW5cbiAgICBpZiBub3cgPj0gcGhhc2VfZW5kIHRoZW5cbiAgICAgIHJvdW5kX2VuZGluZyA9IHRydWVcbiAgICAgIG1hdGNoLmVuZF9yb3VuZChwdGVhbSwgJ1Byb3BzIFN1cnZpdmVkJylcbiAgICAgIHRpbWVyLmFmdGVyKDEuNSwgc3RhcnRfcm91bmQpXG4gICAgICByZXR1cm5cbiAgICBlbmRcbiAgICBsb2NhbCBhbGl2ZV9wcm9wcywgYWxpdmVfaHVudGVycyA9IDAsIDBcbiAgICBmb3IgXywgcGwgaW4gaXBhaXJzKHdvcmxkLnBsYXllcnMoKSkgZG9cbiAgICAgIGlmIHBsOmFsaXZlKCkgYW5kIG5vdCBwbC5kYXRhLmVsaW0gdGhlblxuICAgICAgICBpZiBwbDp0ZWFtKCkgPT0gcHRlYW0gdGhlbiBhbGl2ZV9wcm9wcyA9IGFsaXZlX3Byb3BzICsgMSBlbHNlIGFsaXZlX2h1bnRlcnMgPSBhbGl2ZV9odW50ZXJzICsgMSBlbmRcbiAgICAgIGVuZFxuICAgIGVuZFxuICAgIGlmIGFsaXZlX3Byb3BzID09IDAgYW5kICN3b3JsZC5wbGF5ZXJzKCkgPj0gMiB0aGVuXG4gICAgICByb3VuZF9lbmRpbmcgPSB0cnVlXG4gICAgICBtYXRjaC5lbmRfcm91bmQoMSAtIHB0ZWFtLCAnQWxsIFByb3BzIEZvdW5kJylcbiAgICAgIHRpbWVyLmFmdGVyKDEuNSwgc3RhcnRfcm91bmQpXG4gICAgZW5kXG4gIGVuZFxuZW5kKVxuXG5pZiBDRkcuYXV0b190YXVudF9zZWMgPiAwIGFuZCBub3QgQ0ZHLm1pbWljX2ZmYSB0aGVuXG4gIHRpbWVyLmV2ZXJ5KENGRy5hdXRvX3RhdW50X3NlYywgZnVuY3Rpb24oKVxuICAgIGlmIHBoYXNlIH49ICdsaXZlJyB0aGVuIHJldHVybiBlbmRcbiAgICBsb2NhbCBwdGVhbSA9IHByb3BfdGVhbV9ub3coKVxuICAgIGZvciBfLCBwbCBpbiBpcGFpcnMod29ybGQucGxheWVycygpKSBkb1xuICAgICAgaWYgcGw6YWxpdmUoKSBhbmQgcGw6dGVhbSgpID09IHB0ZWFtIHRoZW4gcGw6cGxheV9zb3VuZCgnJykgZW5kXG4gICAgZW5kXG4gIGVuZClcbmVuZFxuIiwic2FwcENvbXBhdCI6ZmFsc2UsInNjcmlwdEZpbGUiOiIifX0=

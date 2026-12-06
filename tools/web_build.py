@@ -43,7 +43,7 @@ from typing import Any, Dict, List, Optional
 
 from .android_build import VARIADIC_PROTOTYPE_FILES
 from .embed_assets import hud_assets_build, hud_configure_inputs
-from .linux_build import (EXPAT_DIR, EXPAT_SOURCES, KCP_DIR, MONOCYPHER_DIR, MUSL_MATH_DIR, TOML_DIR,
+from .linux_build import (EXPAT_DIR, EXPAT_SOURCES, KCP_DIR, LUA_DIR, LUA_SOURCES, MONOCYPHER_DIR, MUSL_MATH_DIR, TOML_DIR,
                           XDK_INCLUDE, ZLIB_DEFINES, ZLIB_DIR, ZLIB_SOURCES, compile_launcher, configuration_defines,
                           game_defines_and_includes, game_sources, musl_math_cflags, musl_math_sources,
                           opus_cflags, opus_sources, updater_defines, xdk_headers)
@@ -234,6 +234,7 @@ def generate_web_build(n: Writer, sln: Any) -> None:
         f"-I{LINUX_DIR}/include",
         # the headers of the port's own game units (port/linux/game)
         f"-iquote {Path(config['game_sources'])}",
+        f"-I{LUA_DIR}",
         game_defines_and_includes(config), f"-idirafter {XDK_INCLUDE}",
     ])
     for source in game_sources(config):
@@ -291,6 +292,8 @@ def generate_web_build(n: Writer, sln: Any) -> None:
         add_object(ZLIB_DIR / name, " ".join([abi, "-std=gnu11", *ZLIB_DEFINES, "-w"]))
     for source in musl_math_sources():
         add_object(source, musl_math_cflags(abi))
+    for name in LUA_SOURCES:
+        add_object(LUA_DIR / name, " ".join([abi, "-std=gnu99", "-w"]))
 
     # ---------- the link
 
@@ -377,7 +380,7 @@ def generate_web_build(n: Writer, sln: Any) -> None:
         description="WEB LICENSES $out",
     )
     n.build(outputs=licenses, rule="web_licenses", implicit=[PORT_DIR / "licenses.py", Path("LICENSE"), sdl_license,
-            Path("port/third_party/bcdec/LICENSE")])
+            Path("port/third_party/bcdec/LICENSE"), Path("port/third_party/lua54/LICENSE")])
     site_files.append(licenses)
     n.rule(
         name="web_version",

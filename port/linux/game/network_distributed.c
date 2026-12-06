@@ -89,6 +89,7 @@ machine (their datum identifiers need not be).
 #include "network_aim_assist.h"
 #include "network_shield_effects.h"
 #include "network_riding_map.h"
+#include "network_studio_fx.h"
 #include "map_share.h"
 #include "mcc_share.h"
 #include "mcc_admission.h"
@@ -5055,6 +5056,7 @@ void network_distributed_new_game(
 	network_aim_assist_reset();
 	network_shield_effects_reset();
 	network_riding_map_reset();
+	network_studio_fx_reset();
 	network_votekick_new_game();
 	network_afk_new_game();
 	network_map_vote_reset();
@@ -5139,6 +5141,7 @@ void network_distributed_tick(
 		profile_scope(distributed_tick_objects_client_tick_section, network_objects_client_tick();)
 		profile_scope(distributed_tick_damage_client_tick_section, network_damage_client_tick();)
 		profile_scope(distributed_tick_coop_client_tick_section, network_coop_client_tick();)
+		network_studio_fx_tick();
 	}
 	/* (when this tick's messages were sent: the round trips that name it
 	are timed by it) */
@@ -6062,6 +6065,11 @@ void network_distributed_handle_message(
 		network_shield_effects_handle_message(machine_index, message, size);
 		return;
 	}
+	if (network_studio_fx_handles_message(message, size))
+	{
+		network_studio_fx_handle_message(machine_index, message, size);
+		return;
+	}
 	if (network_voice_handles_message(message, size))
 	{
 		network_voice_handle_message(machine_index, message, size);
@@ -6490,6 +6498,7 @@ void network_distributed_handle_message(
 		network_aim_assist_send_policy(machine_index);
 		network_shield_effects_send(machine_index);
 		network_riding_map_send(machine_index);
+		network_studio_fx_send(machine_index);
 		network_objects_client_asked(machine_index, header.count != 0);
 		/* (the client accepts chat settings after the snapshot's end marker) */
 		network_chat_send_config(machine_index);

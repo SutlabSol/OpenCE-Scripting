@@ -1,0 +1,10 @@
+{
+  "name": "OpenCE Gametype Creator",
+  "short_name": "OpenCE Studio",
+  "description": "Cross-platform Studio & Compiler for custom Halo CE / OpenCE Multiplayer and Co-op gametypes.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#090e17",
+  "theme_color": "#2896FF",
+  "orientation": "any"
+}

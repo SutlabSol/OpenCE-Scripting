@@ -1,16 +1,23 @@
-# OpenCE - Halo: Combat Evolved for Linux, Windows, Android and the web
+# OpenCE Scripting — Halo: Combat Evolved with Sandboxed Lua 5.4 Studio
 
 <p align="center">
   <img src="port/assets/icon/opence-icon.png" alt="OpenCE" width="128">
 </p>
 
-
 <p align="center">
-  <a href="https://github.com/OpenCommunityEdition/OpenCE/releases/latest"><img src="https://img.shields.io/github/v/release/OpenCommunityEdition/OpenCE?label=Download&style=for-the-badge" alt="Download"></a>
-  <a href="https://halocombatevolved.com/"><img src="https://img.shields.io/badge/Play-in_browser-blue?style=for-the-badge" alt="Play in browser"></a>
-  <a href="https://discord.gg/9gqcHyr5km"><img src="https://img.shields.io/badge/Discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a>
-  <a href="https://zenith.hosting/host/opence"><img src="https://cdn.zenith.hosting/buttons/deploy-with-zenith.svg" alt="Deploy with Zenith" height="28"></a>
+  <a href="https://github.com/SutlabSol/OpenCE-Scripting/releases/latest"><img src="https://img.shields.io/github/v/release/SutlabSol/OpenCE-Scripting?label=Download&style=for-the-badge" alt="Download OpenCE-Scripting"></a>
+  <a href="https://github.com/OpenCommunityEdition/OpenCE"><img src="https://img.shields.io/badge/Upstream-OpenCE-blue?style=for-the-badge" alt="Upstream OpenCE"></a>
+  <a href="docs/LUA_SCRIPTING.md"><img src="https://img.shields.io/badge/Docs-Lua_5.4_Studio-10b981?style=for-the-badge" alt="Lua 5.4 Studio Guide"></a>
 </p>
+
+**OpenCE Scripting** ([SutlabSol/OpenCE-Scripting](https://github.com/SutlabSol/OpenCE-Scripting)) extends [OpenCommunityEdition/OpenCE](https://github.com/OpenCommunityEdition/OpenCE) (synced with upstream `main`) with:
+
+- **Host-authoritative sandboxed Lua 5.4.9 scripting (`[studio]` / `[script]` in `gametypes/*.toml`):** Run custom modes (Prop Hunt, CS:GO Economy, Search & Destroy, Gun Game, Freeze Tag, Boss Battle, Zombie Survival, Dodgeball, Juggernaut, SAPP ports) on stock, Custom Edition, and MCC maps with zero custom map downloads.
+- **SAPP Migration Layer:** Built-in compatibility callbacks (`OnScriptLoad`, `say_all`, `player_present`, `get_var`, `timer`) plus an offline SAPP script translator.
+- **Cross-Platform Out of the Box:** Supported across **Windows, Linux, Android (in-app `.toml` importer), Web/WASM (OPFS Gametypes importer), and Dedicated Servers**, plus the **OpenCE Gametype Creator (`gametype-creator/`)** for Windows, Linux, macOS, and Web PWA.
+- **19 Ready-to-Play Presets Included:** All releases ship `deploy/studio_gametypes/*.toml` pre-installed in `gametypes/`. See [docs/LUA_SCRIPTING.md](docs/LUA_SCRIPTING.md) and [docs/OpenCE_Lua_Studio_Dev_Brief.html](docs/OpenCE_Lua_Studio_Dev_Brief.html).
+
+---
 
 **OpenCE** (Open Community Edition) is an open source port of the Halo: Combat Evolved decompilation (Halo CE) based on an early Xbox development build (2342) and forked from
 [bnunu/halo-1](https://github.com/bnunu/halo-1). The project aims to enhance the existing game and adds many features, such as 128-player multiplayer, online campaign co-op, mod packs, field-of-view settings, a server browser, peer-to-peer hosting, automatic map downloads, voice chat, support for Custom Edition maps and much more! 

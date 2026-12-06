@@ -22,7 +22,7 @@ import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from .linux_build import (LINUX_PROFILE, MINIUPNPC_DIR, OPTIMISATION, WINDOWS_PROFILE, XDK_INCLUDE,
+from .linux_build import (LINUX_PROFILE, LUA_DIR, LUA_SOURCES, MINIUPNPC_DIR, OPTIMISATION, WINDOWS_PROFILE, XDK_INCLUDE,
                           build_repository,
                           lto_mode, march_flag, miniupnpc_sources, pgo_mode, compile_launcher, configuration_defines,
                           game_defines_and_includes, game_sources, musl_math_cflags, musl_math_sources, opus_cflags,
@@ -436,6 +436,7 @@ def generate_windows_build(n: Writer, sln: Any) -> None:
             # the headers of the port's own game units (port/linux/game), for
             # the game sources that call them
             f"-iquote {Path(linux_config['game_sources'])}",
+            f"-I{LUA_DIR}",
             game_defines_and_includes(linux_config),
             # the Xbox SDK declarations (port/include/xdk) come before the
             # Windows SDK, which has headers of the same names
@@ -536,6 +537,9 @@ def generate_windows_build(n: Writer, sln: Any) -> None:
         # (port/include/halo_math.h)
         for source in musl_math_sources():
             add_object(source, musl_math_cflags(abi))
+        # sandboxed Lua 5.4 scripting runtime (port/third_party/lua54; studio_lua.c)
+        for name in LUA_SOURCES:
+            add_object(LUA_DIR / name, " ".join([abi, "-std=gnu99", "-w"]))
 
         n.build(
             outputs=output,

@@ -74,6 +74,9 @@
         <activity android:name=".MccImportActivity" android:exported="false"
             android:launchMode="singleTask" android:label="@string/mcc_import_label"
             android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode" />
+        <activity android:name=".GametypeImportActivity" android:exported="false"
+            android:launchMode="singleTask" android:label="@string/gametype_import_label"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode" />
 
         <!-- in a process of its own, with a fresh Java heap (HaloApplication) -->
         <activity

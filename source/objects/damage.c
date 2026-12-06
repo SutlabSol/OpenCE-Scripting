@@ -104,6 +104,7 @@ symbols in this file:
 #include "cseries.h"
 #include "damage.h"
 #include "game_modes.h" /* port: port/linux/game/game_modes.c */
+#include "studio_gametype.h" /* port: port/linux/game/studio_gametype.c */
 #include "ai/ai.h"
 #include "cseries/errors.h"
 #include "effects/effects.h"
@@ -1207,6 +1208,9 @@ static void object_damage_body(
 	{
 		damage_amount = 0.f;
 	}
+	/* port: Studio cheat mutator no_fall_damage */
+	if (damage_definition->category == _damage_category_falling && studio_gametype_no_fall_damage())
+		damage_amount = 0.f;
 
 	if (!game_engine_running() &&
 		damage_definition->category == _damage_category_falling &&
@@ -1367,6 +1371,15 @@ static void object_damage_body(
 
 	{
 		real body_vitality = object_get_actual_body_vitality(object_index, FALSE);
+
+		/* port: Studio Freeze Tag intercepts lethal damage before body depletion */
+		if (body_vitality <= 0.f &&
+			TEST_FLAG(_object_mask_unit, object->object.type) &&
+			studio_gametype_intercept_lethal_damage(object_index, damage->owner_player_index))
+		{
+			SET_FLAG(*being_damaged_flags, _object_being_damaged_killed_instantly_bit, FALSE);
+			body_vitality = object_get_actual_body_vitality(object_index, FALSE);
+		}
 
 		if (damage_resistance->body_destroyed_threshold < 0.f &&
 			body_vitality < damage_resistance->body_destroyed_threshold)
@@ -1692,7 +1705,7 @@ void object_cause_damage(
 					damage->scale,
 					total_damage);
 			}
-			else if (cheat.reflexive_damage_effects)
+			else if (cheat.reflexive_damage_effects || studio_gametype_reflexive_damage()) /* port: Studio reflexive_damage mutator */
 			{
 				player_effect_start(
 					local_player_get_player_index(0),

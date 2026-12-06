@@ -404,12 +404,15 @@ short director_desired_perspective(
 			following = TRUE;
 	}
 
-	/* port: MCC weapon cameras must select the same perspective for display
-	 * and deterministic aiming. The adapter leaves legacy maps and seats alone. */
-	if (mcc_camera_weapon_following(unit_index))
+	/* port: MCC weapon cameras & Studio third-person camera override */
 	{
-		*perspective = _director_perspective_third_person;
-		following = TRUE;
+		boolean network_studio_fx_camera_following(long unit_index);
+
+		if (mcc_camera_weapon_following(unit_index) || network_studio_fx_camera_following(unit_index))
+		{
+			*perspective = _director_perspective_third_person;
+			following = TRUE;
+		}
 	}
 
 	return following;

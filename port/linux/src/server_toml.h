@@ -27,7 +27,7 @@ enum
 {
 	SERVER_GAMETYPE_NAME_SIZE = 12,
 	/* the largest gametype file read */
-	SERVER_GAMETYPE_FILE_MAXIMUM_SIZE = 64 * 1024,
+	SERVER_GAMETYPE_FILE_MAXIMUM_SIZE = 256 * 1024,
 };
 
 struct server_gametype_file
@@ -39,6 +39,9 @@ struct server_gametype_file
 	char engine_table[16];
 	struct server_rule rules[SERVER_RULES_MAXIMUM];
 	int rule_count;
+	/* Studio metadata and Lua 5.4 script flag ([studio], [script]) */
+	int is_studio;
+	char studio_description[128];
 	/* why it cannot be used (empty: it can), and the line */
 	char error[SERVER_REASON_SIZE];
 	int error_line;
@@ -58,5 +61,7 @@ paths only): how many were read, -1 if it cannot be */
 int server_gametype_saved_read(const char *name, void *data, int size);
 /* whether a name may be a gametype file's: letters, digits, "_" and "-" */
 int server_gametype_file_name_valid(const char *name);
+/* whether a relative Studio script path is safe and ends with ".lua" */
+int server_gametype_script_path_valid(const char *rel);
 
 #endif

@@ -379,6 +379,9 @@ real_matrix4x3 const *first_person_legs_node_matrices(long object_index, real_ma
 real_rgb_color const *shield_color_colors(long unit_index, real_rgb_color const *colors);
 /* port: port/linux/game/overshield_effect.c */
 real const *overshield_effect_values(long unit_index, real const *values);
+/* port: port/linux/game/network_studio_fx.c (Studio entity visual override) */
+boolean network_studio_fx_render_override(long object_index, long *model_index_out,
+	real_matrix4x3 const **matrices_out, char const **perms_out);
 
 void render_object_shadows(
 	void)
@@ -478,14 +481,20 @@ static void render_object_list(
 	while (object_index != NONE)
 	{
 		struct object_datum *object = object_get(object_index);
+		/* port: Studio entity model, matrix, and shadow override */
+		long prop_model_index = NONE;
+		real_matrix4x3 const *prop_matrices = NULL;
+		char const *prop_perms = NULL;
+		boolean prop_disguised = network_studio_fx_render_override(
+			object_index, &prop_model_index, &prop_matrices, &prop_perms);
 		/* port: the player's own legs, seen looking down in first person
 		(port/linux/game/first_person_legs.c): its body drawn from the waist
 		down, nothing it carries */
-		boolean legs = !data->shadow && !render.camera.mirrored &&
+		boolean legs = !prop_disguised && !data->shadow && !render.camera.mirrored &&
 			object_is_first_person_camera(object_index) && first_person_legs_wanted(object_index);
-		real_matrix4x3 const *node_matrices = legs ?
-			first_person_legs_node_matrices(object_index, object_get_node_matrices(object_index)) :
-			object_get_node_matrices(object_index);
+		real_matrix4x3 const *node_matrices = prop_disguised ? prop_matrices :
+			(legs ? first_person_legs_node_matrices(object_index, object_get_node_matrices(object_index)) :
+			object_get_node_matrices(object_index));
 		/* port: the function values the picture shows
 		(object_function_values_for_render), kept in the rasterizer's memory
 		for the frame: a modifier's group, a queued transparent part and a
@@ -641,11 +650,17 @@ static void render_object_list(
 						}
 					}
 
+					if (prop_disguised)
+					{
+						model_effect.type = _render_model_effect_type_none;
+						model_effect.modifier_shader = NULL;
+					}
+
 					render_model(
-						definition->object.model.index,
+						prop_disguised ? prop_model_index : definition->object.model.index,
 						level_of_detail_pixels,
 						node_matrices,
-						object->object.region_permutations,
+						prop_disguised ? prop_perms : object->object.region_permutations,
 						object->object.outgoing_change_colors,
 						shown_functions,
 						data->lighting,
@@ -664,10 +679,10 @@ static void render_object_list(
 				else
 				{
 					render_model(
-						definition->object.model.index,
+						prop_disguised ? prop_model_index : definition->object.model.index,
 						level_of_detail_pixels * 0.3f,
 						node_matrices,
-						object->object.region_permutations,
+						prop_disguised ? prop_perms : object->object.region_permutations,
 						object->object.outgoing_change_colors,
 						object->object.outgoing_function_values,
 						data->lighting,
@@ -693,7 +708,7 @@ static void render_object_list(
 				widgets_render(object_index, data->lighting, &animation);
 			}
 
-			if (object->object.first_child_object_index != NONE && !legs)
+			if (!prop_disguised && object->object.first_child_object_index != NONE && !legs)
 			{
 				render_object_list(
 					data,

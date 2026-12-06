@@ -645,6 +645,7 @@ symbols in this file:
 
 #include "cseries.h"
 #include "infection.h" /* port: port/linux/game/infection.c */
+#include "studio_gametype.h" /* port: port/linux/game/studio_gametype.c */
 #include "units.h"
 
 #include "bipeds.h"
@@ -9316,9 +9317,9 @@ void unit_cause_player_melee_damage(
 			struct damage_data damage_data;
 
 			damage_data_new(&damage_data, melee_damage_effect_index);
-			/* port: an Infection zombie's skull's (a client's report the host
-			works out again: network_damage.c) */
-			damage_data.multiplier = infection_melee_multiplier(unit_index);
+			/* port: an Infection zombie's skull's or Studio role's melee multiplier */
+			damage_data.multiplier = infection_melee_multiplier(unit_index) *
+				studio_gametype_melee_multiplier(unit_index);
 			SET_FLAG(damage_data.flags, _damage_area_of_effect_bit, TRUE);
 			damage_data.location = unit->object.location;
 			damage_data.owner_object_index = unit_index;

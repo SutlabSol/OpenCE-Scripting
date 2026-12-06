@@ -18,11 +18,13 @@ bad gametype never reaches the wire, where the clients play by it.
 #include "text/unicode.h"
 #include "game_modes.h"
 #include "server_gametypes.h"
+#include "studio_gametype.h"
 
 #include "../src/server_mode.h" /* port: port/linux/src/server_mode.c */
 #include "../src/server_toml.h" /* port: port/linux/src/server_toml.c */
 #include "../src/server_json.h" /* port: port/linux/src/server_json.c */
 #include "../src/posix.h" /* port: port/linux/src/posix_files.c */
+#include "../src/studio_runtime.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -197,6 +199,7 @@ static void server_gametype_rule(
 	else if (!strcmp(key, "secondary_weapon")) options->secondary_weapon = (byte)value;
 	else if (!strcmp(key, "no_map_weapons")) options->no_map_weapons = (boolean)(value != 0);
 	else if (!strcmp(key, "hardcore")) options->hardcore = (boolean)(value != 0);
+	else if (!strcmp(key, "force_team_spawns")) options->force_team_spawns = (boolean)(value != 0);
 	else if (!strcmp(key, "team_vehicles"))
 	{
 		byte set = value == 1 ? VARIANT_VEHICLE_SET_PC : value == 2 ? VARIANT_VEHICLE_SET_CUSTOM :
@@ -210,10 +213,13 @@ static void server_gametype_rule(
 	else if (!strcmp(key, "flag_must_reset")) variant->game_engine_variant.ctf.flag_must_reset = (boolean)(value != 0);
 	else if (!strcmp(key, "flag_at_home_to_score")) variant->game_engine_variant.ctf.flag_at_home_to_score = (boolean)(value != 0);
 	else if (!strcmp(key, "single_flag_time")) variant->game_engine_variant.ctf.single_flag_time = value * TICKS_PER_SECOND;
+	else if (!strcmp(key, "kills_score")) variant->game_engine_variant.ctf.kills_score = value ? 1 : 0;
+	else if (!strcmp(key, "points_per_capture")) variant->game_engine_variant.ctf.points_per_capture = value;
 	else if (!strcmp(key, "no_death_bonus")) variant->game_engine_variant.slayer.no_death_bonus = (boolean)(value != 0);
 	else if (!strcmp(key, "no_kill_penalty")) variant->game_engine_variant.slayer.no_kill_penalty = (boolean)(value != 0);
 	else if (!strcmp(key, "kill_in_order")) variant->game_engine_variant.slayer.kill_in_order = (boolean)(value != 0);
 	else if (!strcmp(key, "moving_hill")) variant->game_engine_variant.king.moving_hill = (boolean)(value != 0);
+	else if (!strcmp(key, "multi_hill")) variant->game_engine_variant.king.multi_hill = (byte)(value >= 2 ? value : 0);
 	else if (!strcmp(key, "random_start")) variant->game_engine_variant.oddball.random_start = (boolean)(value != 0);
 	else if (!strcmp(key, "ball_spawn_delay")) variant->game_engine_variant.oddball.ball_spawn_delay = (boolean)(value != 0);
 	else if (!strcmp(key, "speed_with_ball")) variant->game_engine_variant.oddball.speed_with_ball = value;
@@ -369,6 +375,13 @@ boolean server_gametype_build(
 				variant->human_readable_game_description[index] = (wchar_t)(unsigned char)file.name[index];
 			}
 		}
+		if (file.is_studio)
+		{
+			int studio_slot = studio_runtime_find_by_slug(gametype);
+
+			if (studio_slot >= 0)
+				studio_gametype_options_set_slot(options, (short)studio_slot);
+		}
 	}
 	before = variant->universal_variant;
 	if (!server_gametype_apply_rules(rules, rule_count, variant, options, &team_vehicles_given, &vehicle_counts_given,
@@ -452,7 +465,8 @@ void server_gametype_files_json(
 		if (server_gametype_file_read(base_name, &file, &absent))
 		{
 			server_json_string(json, "base", file.base);
-			server_json_string(json, "description", file.name);
+			server_json_string(json, "description", file.studio_description[0] ? file.studio_description : file.name);
+			server_json_boolean(json, "studio", file.is_studio != 0);
 			server_json_null(json, "error");
 		}
 		else

@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OpenCE Lua 5.4 Studio &amp; Gametype Creator — Developer Team Brief</title>
+  <style>
+    :root {
+      --bg: #080d16;
+      --surface: #0e1624;
+      --inset: #090e17;
+      --border: #223452;
+      --accent: #2896ff;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --bad: #f43f5e;
+      --sky: #7dd3fc;
+      --mono: Consolas, "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      font-size: 14px;
+    }
+    a { color: var(--sky); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: var(--mono);
+      font-size: 0.9em;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(34, 52, 82, 0.8);
+      border-radius: 5px;
+      padding: 1px 5px;
+      color: #bae6fd;
+    }
+    pre {
+      margin: 0;
+      padding: 12px 14px;
+      background: var(--inset);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.5;
+      overflow-x: auto;
+      color: #dbeafe;
+    }
+    header.topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(8, 13, 22, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    .topbar-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      color: #fff;
+      font-size: 14px;
+    }
+    .brand-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-family: var(--mono);
+      background: rgba(40, 150, 255, 0.16);
+      border: 1px solid rgba(40, 150, 255, 0.45);
+      color: var(--sky);
+    }
+    nav.jumps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 12px;
+    }
+    nav.jumps a {
+      padding: 4px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+    }
+    nav.jumps a:hover {
+      border-color: var(--accent);
+      color: #fff;
+      text-decoration: none;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    button:hover { border-color: var(--accent); color: #fff; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover { background: #1c7fe0; }
+    button.pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    main { padding: 22px 18px 48px; }
+    section { margin-bottom: 26px; }
+    .hero {
+      background: linear-gradient(135deg, rgba(16, 30, 52, 0.95), rgba(10, 17, 29, 0.98));
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+    }
+    .hero h1 { margin: 0 0 6px; font-size: 23px; color: #fff; line-height: 1.25; }
+    .hero p { margin: 0 0 14px; color: var(--muted); max-width: 900px; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .metric {
+      background: var(--inset);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .metric .val { font-size: 18px; font-weight: 800; color: #fff; font-family: var(--mono); }
+    .metric .lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+    .card h2 {
+      margin: 0 0 4px;
+      font-size: 17px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .sec-sub { margin: 0 0 14px; font-size: 12.5px; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+    .subbox {
+      background: var(--inset);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .subbox h3 { margin: 0 0 6px; font-size: 13.5px; color: #fff; }
+    .subbox p, .subbox li { font-size: 12.5px; color: var(--muted); }
+    .subbox ul { margin: 6px 0 0; padding-left: 18px; }
+    .subbox li { margin-bottom: 4px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      margin-top: 8px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(34, 52, 82, 0.7);
+      vertical-align: top;
+    }
+    th {
+      color: var(--sky);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: rgba(9, 14, 23, 0.75);
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .tag {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+    .tag-ok { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #6ee7b7; }
+    .tag-warn { background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.4); color: #fcd34d; }
+    .tag-bad { background: rgba(244, 63, 94, 0.14); border: 1px solid rgba(244, 63, 94, 0.4); color: #fda4af; }
+    .tag-info { background: rgba(40, 150, 255, 0.14); border: 1px solid rgba(40, 150, 255, 0.4); color: #93c5fd; }
+
+    .svg-wrap {
+      background: var(--inset);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      overflow-x: auto;
+      margin-bottom: 14px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin: 10px 0 12px;
+    }
+    input[type="search"] {
+      background: var(--inset);
+      border: 1px solid var(--border);
+      color: #fff;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      min-width: 230px;
+    }
+    .catalog-card {
+      background: var(--inset);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .catalog-card.hidden { display: none; }
+    .catalog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .catalog-title { font-weight: 700; color: #fff; font-size: 13px; }
+    .catalog-desc { font-size: 12px; color: var(--muted); }
+    .catalog-meta { font-size: 11px; color: #64748b; font-family: var(--mono); }
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      background: #0f2744;
+      border: 1px solid var(--accent);
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      display: none;
+      z-index: 60;
+    }
+
+    @media print {
+      body { background: #fff; color: #111827; font-size: 11px; }
+      header.topbar, .actions, .toolbar, .toast { display: none !important; }
+      .hero, .card, .subbox, .metric, .catalog-card, pre, .svg-wrap {
+        background: #fff !important;
+        color: #111827 !important;
+        border-color: #cbd5e1 !important;
+        break-inside: avoid;
+      }
+      .hero h1, .card h2, .subbox h3, .metric .val, .catalog-title { color: #0f172a !important; }
+      .subbox p, .subbox li, .hero p, .sec-sub, .catalog-desc, .metric .lbl { color: #334155 !important; }
+      code { background: #f1f5f9 !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+      th { background: #f1f5f9 !important; color: #0f172a !important; }
+      .tag { border-color: #94a3b8 !important; color: #0f172a !important; background: #f8fafc !important; }
+      .catalog-card.hidden { display: flex !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <span>OpenCE Lua 5.4 Studio &amp; Gametype Creator</span>
+        <span class="brand-badge">RFC / Dev Team Brief</span>
+      </div>
+      <nav class="jumps" aria-label="Sections">
+        <a href="#arch">Architecture</a>
+        <a href="#api">Lua &amp; SAPP API</a>
+        <a href="#footprint">Code Footprint</a>
+        <a href="#creator">Creator &amp; Presets</a>
+        <a href="#checks">Verification</a>
+        <a href="#policy">AGENTS.md Alignment</a>
+      </nav>
+      <div class="actions">
+        <button type="button" id="btnCopyRfc" class="primary">Copy GitHub RFC Markdown</button>
+        <button type="button" onclick="window.print()">Print / Save PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- Hero -->
+    <section class="hero">
+      <h1>Host-Side Lua 5.4.9 Scripting, SAPP Migration Layer &amp; Gametype Creator for OpenCE</h1>
+      <p>
+        Technical brief for the OpenCE development team summarizing a working prototype built on upstream
+        <code>main</code> (<code>f31a6545</code>): sandboxed host-only Lua 5.4.9 execution driven by extended
+        <code>gametypes/&lt;name&gt;.toml</code> files, bounded state replication to clients over two new wire
+        messages, a SAPP compatibility layer, multi-platform Web/Android/Linux/Windows support, and a companion Gametype Creator (<code>v0.6.0</code>)
+        shipping with 19 playable presets and 12 no-code mutator bricks — with zero custom maps required.
+      </p>
+      <div class="metrics">
+        <div class="metric"><div class="val">Lua 5.4.9</div><div class="lbl">Vendored MIT VM (Host-Only)</div></div>
+        <div class="metric"><div class="val">9 Files (+106/-23)</div><div class="lbl">Decompiled source/ footprint</div></div>
+        <div class="metric"><div class="val">Msg 108 &amp; 109</div><div class="lbl">Bounded FX / Entity packets</div></div>
+        <div class="metric"><div class="val">19 + 12</div><div class="lbl">Lua presets &amp; Mutator Bricks</div></div>
+        <div class="metric"><div class="val">0 Maps Needed</div><div class="lbl">Runtime scnr &amp; scenery lookup</div></div>
+        <div class="metric"><div class="val">29/29 &middot; 20/20</div><div class="lbl">C TOML parse &amp; Lua 5.4 checks</div></div>
+      </div>
+    </section>
+
+    <!-- 1. Architecture & Sandboxing -->
+    <section id="arch" class="card">
+      <h2>
+        <span>1. Host-Authoritative Architecture &amp; Sandboxing</span>
+        <span class="tag tag-ok">Clients Never Run Scripts</span>
+      </h2>
+      <p class="sec-sub">
+        All Lua compilation and execution happens solely on the match host or dedicated server. Joining clients
+        only receive validated entity overrides, temporary synced scenery props, HUD messages, navpoints, and sound/flash cues.
+      </p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 1060 155" width="100%" height="155" role="img" aria-label="OpenCE Lua Studio host-to-client data flow">
+          <defs>
+            <marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#38bdf8" />
+            </marker>
+          </defs>
+          <rect x="8" y="24" width="175" height="96" rx="10" fill="#0f172a" stroke="#2896ff" />
+          <text x="95" y="52" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Gametype Creator</text>
+          <text x="95" y="72" text-anchor="middle" fill="#94a3b8" font-size="11">Mutators / Visual UI / Lua</text>
+          <text x="95" y="92" text-anchor="middle" fill="#7dd3fc" font-size="11" font-family="Consolas">gametypes/&lt;slug&gt;.toml</text>
+
+          <line x1="185" y1="72" x2="225" y2="72" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)" />
+
+          <rect x="229" y="24" width="185" height="96" rx="10" fill="#0f172a" stroke="#223452" />
+          <text x="321" y="52" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">server_toml.c</text>
+          <text x="321" y="72" text-anchor="middle" fill="#94a3b8" font-size="11">Validates rules + [studio]</text>
+          <text x="321" y="92" text-anchor="middle" fill="#7dd3fc" font-size="11" font-family="Consolas">&lt;= 256 KiB · [script].lua</text>
+
+          <line x1="416" y1="72" x2="456" y2="72" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)" />
+
+          <rect x="460" y="16" width="245" height="112" rx="10" fill="#0f2136" stroke="#10b981" />
+          <text x="582" y="42" text-anchor="middle" fill="#6ee7b7" font-size="12" font-weight="700">Host-Only Sandboxed Lua 5.4.9</text>
+          <text x="582" y="62" text-anchor="middle" fill="#e2e8f0" font-size="11">studio_lua.c + studio_gametype.c</text>
+          <text x="582" y="81" text-anchor="middle" fill="#94a3b8" font-size="10.5">Guarded allocator &middot; no os/io/loadfile</text>
+          <text x="582" y="100" text-anchor="middle" fill="#94a3b8" font-size="10.5">Optional SAPP shim (register_callback)</text>
+          <text x="582" y="117" text-anchor="middle" fill="#7dd3fc" font-size="10.5" font-family="Consolas">tick, kill, chat, spawn, damage_pre</text>
+
+          <line x1="707" y1="72" x2="747" y2="72" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)" />
+
+          <rect x="751" y="24" width="298" height="96" rx="10" fill="#0f172a" stroke="#f59e0b" />
+          <text x="900" y="50" text-anchor="middle" fill="#fcd34d" font-size="12" font-weight="700">Clients (Zero Script Execution)</text>
+          <text x="900" y="70" text-anchor="middle" fill="#e2e8f0" font-size="11">network_studio_fx.c (Msg 108 &amp; 109)</text>
+          <text x="900" y="90" text-anchor="middle" fill="#94a3b8" font-size="10.5">Disguise models/hitboxes, scale, 3P cam,</text>
+          <text x="900" y="106" text-anchor="middle" fill="#94a3b8" font-size="10.5">Forge props (24), HUD slots (24), navs (8)</text>
+        </svg>
+      </div>
+
+      <div class="grid-3">
+        <div class="subbox">
+          <h3>Compile-Time &amp; Runtime Sandbox</h3>
+          <ul>
+            <li>Vendored Lua <code>5.4.9</code> (<code>port/third_party/lua54/</code>) omits <code>liolib.c</code>, <code>loslib.c</code>, <code>loadlib.c</code>, <code>lcorolib.c</code>, <code>ldblib.c</code>, and <code>linit.c</code>.</li>
+            <li>Runtime loads only base, table, string, math, and utf8 (<code>coroutine</code> omitted so instruction hooks cannot be bypassed), sets <code>dofile</code>/<code>loadfile</code>/<code>load</code>/<code>collectgarbage</code>/<code>coroutine</code> to <code>nil</code>, and caps string pattern/rep ops at 4,096 bytes.</li>
+            <li>Custom <code>studio_lua_alloc</code> (4 MiB limit), sticky instruction watchdog (150k instructions, immune to nested <code>pcall</code>), owner config gates (<code>server.lua_scripts</code>, <code>server.lua_allow_script_file</code>, <code>server.lua_allow_storage</code>), C-owned spawn tracking, and atomic namespaced KV storage.</li>
+          </ul>
+        </div>
+        <div class="subbox">
+          <h3>Zero Custom Maps Needed</h3>
+          <ul>
+            <li>Scripts inspect live map tags dynamically via <code>map.scenery_catalog()</code>, <code>map.spawns()</code>, and <code>map.anchor()</code>.</li>
+            <li>Object/prop disguises swap both render model (<code>render_objects.c</code>) and dynamic collision geometry (<code>collision_models.c</code>) using tags already present on the active stock or CE map.</li>
+            <li>World props (crates, cover, shields) spawn over existing scenery tags with deterministic cleanup on round/map transitions.</li>
+          </ul>
+        </div>
+        <div class="subbox">
+          <h3>Cross-Platform Build Wiring</h3>
+          <ul>
+            <li>Lua 5.4.9 C sources, <code>studio_*.c</code> units, Web OPFS <code>gametypes-worker.js</code> importer, and Android <code>GametypeImportActivity</code> span <code>windows_build.py</code>, <code>linux_build.py</code>, <code>android_build.py</code>, and <code>web_build.py</code>.</li>
+            <li>Safe cross-platform API replaces Halo PC SAPP's Windows-only x86 RAM offsets with portable high-level methods.</li>
+            <li>Standard/OpenCE gametypes remain completely untouched when a <code>[studio]</code> script is not loaded.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Lua 5.4 API & SAPP Compatibility -->
+    <section id="api" class="card">
+      <h2>
+        <span>2. Lua 5.4 Studio API &amp; SAPP Migration Layer</span>
+        <span class="tag tag-info">47 Player Methods &middot; 6 Std Libraries &middot; SAPP Shim</span>
+      </h2>
+      <p class="sec-sub">
+        Designed so mode authors get modern Lua 5.4 APIs (tables, timers, raycasts, persistent player/match state) while existing SAPP scripts can run or auto-translate without x86 pointer hacks.
+      </p>
+
+      <div class="grid-2">
+        <div class="subbox">
+          <h3>Native OpenCE Studio API (<code>studio_lua.c</code>)</h3>
+          <ul>
+            <li><strong>Events &amp; Timers (<code>studio</code> / <code>timer</code>):</strong> <code>studio.on(ev, fn)</code>, <code>studio.off(id)</code>, <code>studio.remap(from, to)</code>, <code>studio.set_cheat(name, val)</code>, <code>studio.log(msg)</code>; <code>timer.after(sec, fn)</code>, <code>timer.every(sec, fn)</code>, <code>timer.cancel(id)</code>. Events: <code>match_start</code>, <code>match_end</code>, <code>tick</code>, <code>player_join</code>, <code>player_leave</code>, <code>player_pre_spawn</code>, <code>player_spawn</code>, <code>kill</code>, <code>chat</code>, <code>damage_pre</code>.</li>
+            <li><strong><code>world</code> &amp; <code>map</code>:</strong> <code>world.players()</code>, <code>world.player(slot)</code>, <code>world.spawn(tag, x,y,z)</code>, <code>world.delete(id)</code>, <code>world.spawn_prop(tag, x,y,z,yaw,scale)</code>, <code>world.delete_prop(id)</code>, <code>world.clear_props()</code>, <code>world.raycast(origin, dir, maxDist)</code>, <code>world.navpoint(...)</code>, <code>world.play_sound(...)</code>, <code>world.set_gravity(mult)</code>, <code>world.aoe_damage(...)</code>; <code>map.name()</code>, <code>map.anchor(id)</code>, <code>map.spawns()</code>, <code>map.scenery_catalog()</code>.</li>
+            <li><strong><code>match</code>, <code>bots</code>, <code>storage</code>:</strong> <code>match.broadcast()</code>, <code>match.set_timer()</code> / <code>clear_timer()</code>, <code>match.end_round()</code>, <code>match.end_game()</code>, <code>match.swap_teams()</code>, <code>match.tick()</code>, <code>match.seconds()</code>, <code>match.data</code>; <code>bots.wanted_count()</code>, <code>bots.is_bot(p)</code>; <code>storage.get(k)</code> / <code>storage.set(k, v)</code> (sanitized KV).</li>
+            <li><strong><code>StudioPlayer</code> (47 methods + <code>.slot</code>, <code>.name</code>, <code>.data</code>):</strong> vitality (<code>health</code>/<code>set_health</code>/<code>shields</code>/<code>set_shields</code>/<code>set_max_vitality</code>), movement &amp; physics (<code>pos</code>/<code>eye_pos</code>/<code>aim_dir</code>/<code>vel</code>/<code>set_pos</code>/<code>set_vel</code>/<code>add_vel</code>/<code>speed</code>/<code>set_speed</code>/<code>freeze</code>/<code>set_walk_locked</code>), combat (<code>give_weapon</code>/<code>strip_weapons</code>/<code>ammo</code>/<code>set_ammo</code>/<code>give_grenades</code>/<code>active_weapon</code>/<code>set_damage_mult</code>/<code>set_melee_mult</code>/<code>set_headshot_instakill</code>/<code>kill</code>), identity &amp; disguise (<code>team</code>/<code>set_team</code>/<code>score</code>/<code>add_score</code>/<code>set_camo</code>/<code>set_scale</code>/<code>set_camera</code>/<code>set_model</code>/<code>clear_model</code>/<code>get_prop_model</code>), vehicles &amp; UX (<code>enter_vehicle</code>/<code>exit_vehicle</code>/<code>set_allow_vehicles</code>/<code>set_allow_pickups</code>/<code>hud_text</code>/<code>chat</code>/<code>play_sound</code>/<code>screen_flash</code>/<code>set_nav_target</code>/<code>cooldown</code>).</li>
+          </ul>
+        </div>
+        <div class="subbox">
+          <h3>SAPP Compatibility Shim &amp; Auto-Translator</h3>
+          <ul>
+            <li><strong>Runtime Prelude (<code>STUDIO_LUA_PRELUDE_SAPP</code>):</strong> Activates automatically when <code>sapp_compat = true</code> or <code>register_callback</code> appears in the script. Calls <code>OnScriptLoad()</code> at startup and maps 1-based Halo player indices to/from 0-based <code>StudioPlayer</code> slots.</li>
+            <li><strong>Supported SAPP Hooks (<code>cb.*</code>):</strong> <code>EVENT_JOIN</code>, <code>EVENT_LEAVE</code>, <code>EVENT_PRE_SPAWN</code>, <code>EVENT_SPAWN</code>, <code>EVENT_DIE</code>, <code>EVENT_CHAT</code>, <code>EVENT_COMMAND</code>, <code>EVENT_TICK</code>, <code>EVENT_GAME_START</code>, <code>EVENT_GAME_END</code>, <code>EVENT_DAMAGE_APPLICATION</code> (supports returning <code>false</code> to cancel damage/chat).</li>
+            <li><strong>Supported SAPP Helpers:</strong> <code>register_callback</code>, <code>say</code> / <code>rprint</code>, <code>say_all</code>, <code>cprint</code>, <code>player_present</code>, <code>player_alive</code>, <code>get_var</code> (<code>$name</code>, <code>$team</code>, <code>$score</code>, <code>$map</code>), <code>sapp_timer</code>, <code>spawn_object</code>, <code>destroy_object</code>.</li>
+            <li><strong>Creator Auto-Translator (<code>sappTranslator.ts</code>):</strong> Detects legacy Halo PC SAPP scripts on paste/import, rewrites <code>timer()</code> -> <code>sapp_timer()</code>, maps raw memory writes (<code>0xE0</code> health, <code>0xE4</code> shields, etc.) onto <code>StudioPlayer</code> methods, and flags unsupported PC-specific console commands (<code>execute_command</code> is intentionally a logged no-op for safety).</li>
+          </ul>
+        </div>
+      </div>
+
+      <pre style="margin-top:12px;">-- Minimal example inside a [script] lua = ''' ... ''' gametype file (stock maps, zero custom tags needed):
+studio.on("kill", function(killer, victim, meta)
+  if killer and killer ~= victim then
+    killer:set_shields(math.min(2.0, killer:shields() + 0.5))
+    killer:screen_flash(0.1, 0.9, 0.4, 0.35)
+    if meta and meta.headshot then killer:add_score(1) end
+  end
+end)</pre>
+    </section>
+
+    <!-- 3. Codebase Footprint & Reviewer Guide -->
+    <section id="footprint" class="card">
+      <h2>
+        <span>3. Engine Codebase Footprint (Upstream Main Diff Audit)</span>
+        <span class="tag tag-info">Clean Separation Under port/</span>
+      </h2>
+      <p class="sec-sub">
+        Exact breakdown against upstream <code>OpenCommunityEdition/OpenCE:main</code> (<code>f31a6545</code>) for reviewer scoping.
+      </p>
+
+      <div class="grid-2">
+        <div class="subbox">
+          <h3>New C Modules &amp; Vendored Dependencies</h3>
+          <table>
+            <thead><tr><th>Path</th><th>Lines</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>port/linux/game/studio_lua.c/.h</code></td><td>2,199</td><td>Sandboxed Lua 5.4.9 VM lifecycle, event dispatch, timers/cooldowns, SAPP prelude, and C API bindings.</td></tr>
+              <tr><td><code>port/linux/game/network_studio_fx.c/.h</code></td><td>1,455</td><td>Host->client replication for Msg <code>108</code>/<code>109</code> (entity model/scale/3P cam/bounds, Forge props, HUD, navpoints, flashes, sounds).</td></tr>
+              <tr><td><code>port/linux/game/studio_gametype.c/.h</code></td><td>1,314</td><td>Host rules runtime (cheating mutators, role loadouts/traits, weapon/vehicle remaps, round waits, melee/damage hooks).</td></tr>
+              <tr><td><code>port/linux/src/studio_runtime.c/.h</code></td><td>304</td><td>Persistent key/value <code>storage</code> backing + Studio gametype runtime state helpers on the platform layer.</td></tr>
+              <tr><td><code>port/third_party/lua54/</code></td><td>Vanilla 5.4.9</td><td>Unmodified PUC-Rio Lua <code>5.4.9</code> core/sandboxed libs (MIT, SHA-256 documented in <code>README.md</code>).</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="subbox">
+          <h3>Modified Decompiled <code>source/</code> Files (9 Files · +106/-23 Lines)</h3>
+          <table>
+            <thead><tr><th>File</th><th>Hook Summary (Marked with <code>port:</code>)</th></tr></thead>
+            <tbody>
+              <tr><td><code>source/camera/director.c</code></td><td>Checks <code>network_studio_fx_camera_following()</code> alongside MCC camera to allow Lua 3rd-person orbit view.</td></tr>
+              <tr><td><code>source/game/game_engine.c</code></td><td>Calls <code>studio_gametype</code> weapon/vehicle remap hooks and holds respawns in 1-life round modes.</td></tr>
+              <tr><td><code>source/game/game_engine_slayer.c</code></td><td>Adds <code>game_engine_slayer_swap_team_scores()</code> for halftime swaps and optional nav target override.</td></tr>
+              <tr><td><code>source/objects/damage.c</code></td><td>Respects <code>no_fall_damage</code>, <code>reflexive_damage</code>, and intercepts lethal damage before death (e.g. Freeze Tag / Smash).</td></tr>
+              <tr><td><code>source/objects/objects.c</code></td><td>Expands object bounding sphere when disguised entity renders larger scenery models.</td></tr>
+              <tr><td><code>source/physics/collision_models.c</code></td><td>Swaps active object's <code>collision_model</code> instance when a dynamic disguise model is active.</td></tr>
+              <tr><td><code>source/physics/collisions.c</code></td><td>Normalizes region/node/material indices on disguised entities so host hit detection stays consistent.</td></tr>
+              <tr><td><code>source/render/render_objects.c</code></td><td>Applies synced model index, scale matrix, and shadow overrides for Msg 108 entity overrides.</td></tr>
+              <tr><td><code>source/units/units.c</code></td><td>Multiplies melee damage by <code>studio_gametype_melee_multiplier()</code> alongside Infection skull multiplier.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="subbox" style="margin-top:12px;">
+        <h3>Port, TOML Parser, Menu &amp; Wire Protocol Additions</h3>
+        <ul>
+          <li><strong>Wire Schema (<code>port/linux/network_format.txt</code>):</strong> Added <code>_distributed_message_studio_entity = 108</code>, <code>_distributed_message_studio_fx = 109</code>, 6 packet structs, and strict caps (<code>STUDIO_FX_FORGE_PROPS_MAX = 24</code>, <code>STUDIO_FX_HUD_SLOTS = 24</code>, <code>STUDIO_FX_HUD_TEXT_LEN = 48</code>, <code>STUDIO_FX_NAVPOINTS_MAX = 8</code>).</li>
+          <li><strong>TOML &amp; Rules (<code>server_toml.c/.h</code>, <code>server_rotation.c</code>, <code>server_gametypes.c</code>):</strong> Raised max gametype TOML size from <code>64 KiB</code> to <code>256 KiB</code>, added optional <code>[studio]</code> &amp; <code>[script]</code> tables (all optional — existing vanilla TOMLs still parse identically), and added 4 vanilla-style rule keys (<code>force_team_spawns</code>, <code>kills_score</code>, <code>points_per_capture</code> 5..100, <code>multi_hill</code> 1..5).</li>
+          <li><strong>Menus, Chat &amp; Server UI:</strong> Added generated <code>STUDIO</code> gametype bank in <code>tools/port_settings.py</code> + <code>port/assets/menus/ce/strings.xml</code> + <code>game_modes.c</code>/<code>menu_functions.c</code>; added host chat command dispatch in <code>network_chat.c</code> so Lua receives chat/slash commands cleanly; updated <code>server_ui/</code> + <code>server_commands.c</code>.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 4. Companion Gametype Creator, Mutators & Presets -->
+    <section id="creator" class="card">
+      <h2>
+        <span>4. Companion Gametype Creator (v0.6.0) — Cross-Platform Studio &amp; 19 Presets</span>
+        <span class="tag tag-ok">No-Code + Hybrid + Lua Studio</span>
+      </h2>
+      <p class="sec-sub">
+        Built as a Tauri desktop app (Windows / Linux / macOS) and installable web PWA. Authors can combine zero-code visual rules with generated Lua or write full custom Lua / SAPP scripts, inspect live <code>.map</code> scenery/spawns before hosting, run an offline server-TOML + Lua linter, and push to dedicated servers over HTTP RCON.
+      </p>
+
+      <div class="toolbar">
+        <button type="button" class="pill active" data-kind="all">Show All (31)</button>
+        <button type="button" class="pill" data-kind="mutator">Mutator Bricks (12)</button>
+        <button type="button" class="pill" data-kind="preset">Playable Presets (19)</button>
+        <input id="catalogSearch" type="search" placeholder="Filter mutators &amp; presets (e.g. storm, ctf, prop, smash)..." />
+      </div>
+
+      <div class="grid-3" id="catalogGrid"></div>
+    </section>
+
+    <!-- 5. Verification Performed -->
+    <section id="checks" class="card">
+      <h2>
+        <span>5. Verification Already Executed on This Build</span>
+        <span class="tag tag-ok">Verified Locally (Windows x86 + C Parsers + Lua 5.4.9)</span>
+      </h2>
+      <p class="sec-sub">
+        Results directly observed on <code>OpenCE</code> (upstream <code>f31a6545</code>) and Creator <code>v0.6.0</code> (Linux/Android/Web runtime compilation executes via GitHub Actions CI).
+      </p>
+      <table>
+        <thead><tr><th>Check</th><th>Scope</th><th>Observed Result</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Windows Engine Build</td>
+            <td><code>python -m tools.windows_build</code> + <code>tools/network_format.py</code> + <code>tools/test_checkpoint_epoch.py</code> + <code>halo.exe --version</code></td>
+            <td><span class="tag tag-ok">PASS</span> Built <code>halo.exe</code> (<code>OpenCE build-0</code>, Net v44); wire format &amp; checkpoint checks clean.</td>
+          </tr>
+          <tr>
+            <td>Real C <code>server_toml.c</code> &amp; Path Reject Checks</td>
+            <td>Compiled 32-bit verifier against <code>server_toml.c</code>, <code>server_rotation.c</code>, <code>tomlc17.c</code> across all 29 valid bundles + 3 invalid path/key injection bundles</td>
+            <td><span class="tag tag-ok">29/29 &middot; 3/3 REJECT</span> Valid bundles accepted; path traversal &amp; non-<code>.lua</code> / unknown script keys rejected.</td>
+          </tr>
+          <tr>
+            <td>Real Lua 5.4.9 C VM &amp; Security Probes</td>
+            <td>Compiled vendored <code>port/third_party/lua54/*.c</code> with hardened preludes &amp; sticky watchdog; ran all 20 valid scripts (960 ticks) + coroutine/ReDoS/sticky-<code>pcall</code> exploit checks</td>
+            <td><span class="tag tag-ok">20/20 &middot; SEC PASS</span> Zero script errors; coroutine removal, 4096-byte string limit, and sticky watchdog verified.</td>
+          </tr>
+          <tr>
+            <td>Gametype Creator <code>v0.6.0</code> &amp; Web/Server Tests</td>
+            <td><code>tsc --noEmit</code>, <code>scripts/test_core.ts</code>, Vite build, Tauri <code>OpenCE-Gametype-Creator-v0.6.0.exe</code>, <code>port/web/tests/*.test.js</code>, and <code>tools/server_ui_tests/</code></td>
+            <td><span class="tag tag-ok">PASS</span> Embedded Vite bundle verified; all 19 presets exported to <code>deploy/studio_gametypes/</code>; web &amp; server UI tests green.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 6. AGENTS.md Policy Alignment & Upstream PR Roadmap -->
+    <section id="policy" class="card">
+      <h2>
+        <span>6. Upstream OpenCE <code>AGENTS.md</code> Alignment &amp; Recommended PR Path</span>
+        <span class="tag tag-warn">Needs 4 Alignment Steps Before Upstream PRs</span>
+      </h2>
+      <p class="sec-sub">
+        Direct audit against every rule in upstream <code>AGENTS.md</code> so the OpenCE maintainers can review both strengths and remaining work upfront.
+      </p>
+
+      <div class="grid-2">
+        <div class="subbox">
+          <h3>Already Aligned with <code>AGENTS.md</code></h3>
+          <ul>
+            <li><strong>Host-authoritative simulation:</strong> Clients never execute Lua; wire traffic is capped and strictly bounds/NaN/NUL/rate checked in <code>network_studio_fx.c</code>.</li>
+            <li><strong>Owner config controls (`port_config.c`):</strong> Dedicated server owners can control <code>server.lua_scripts</code>, <code>server.lua_allow_script_file</code> (default off), and <code>server.lua_allow_storage</code>; namespaced storage flushes throttled &amp; atomically, and muted players cannot invoke Lua chat commands.</li>
+            <li><strong>Zero tag injection &amp; zero per-map hacks:</strong> Works identically on stock and Custom Edition maps using dynamic <code>scnr</code>/scenery inspection.</li>
+            <li><strong>Minimal <code>source/</code> edits:</strong> Only 9 decompiled game files touched (<code>+106/-23</code> lines), using clean <code>port:</code> callouts into <code>port/linux/game/</code>.</li>
+            <li><strong>MIT license compliance:</strong> Lua 5.4.9 is MIT-licensed (AGPL-3.0 compatible) and stored cleanly under <code>port/third_party/lua54/</code> with checksums in <code>README.md</code>.</li>
+            <li><strong>Menu generator discipline:</strong> <code>STUDIO</code> bank was generated via <code>tools/port_settings.py</code> + <code>strings.xml</code>.</li>
+          </ul>
+        </div>
+        <div class="subbox">
+          <h3>Required Before Opening Upstream PRs</h3>
+          <ul>
+            <li><span class="tag tag-bad">MUST FIX</span> <strong>Bump <code>HALO_PORT_NETWORK_VERSION</code> (44 &rarr; 45):</strong> Wire messages <code>108</code>/<code>109</code> were added to <code>network_format.txt</code> while <code>halo_port_limits.h</code> still reads <code>44</code>.</li>
+            <li><span class="tag tag-warn">SPLIT PRs</span> <strong>Respect 15-min review size &amp; target <code>testing</code>:</strong> Split the monolithic prototype (~5.2k lines) into small single-feature PRs against <code>testing</code> with a reviewer guide.</li>
+            <li><span class="tag tag-warn">SETTINGS &amp; DOCS</span> <strong>Document settings &amp; add UI captures:</strong> Document the new <code>port_config.c</code> toggles in <code>docs/dedicated_server.md</code> + <code>port/linux/README.md</code>, add before/after screenshots for <code>STUDIO</code> menus, and confirm <code>server.lua_scripts</code> default policy with maintainers.</li>
+            <li><span class="tag tag-warn">TESTS</span> <strong>Cross-platform &amp; fuzzing coverage:</strong> Verify <code>ninja linux</code>, <code>ninja android</code>, <code>ninja web</code>, <code>debug.network_corrupt</code> fuzzing on Msg 108/109 decoders, and confirm Lua's <code>lmathlib</code> only runs host-side (never inside lockstep math).</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="subbox" style="margin-top:12px;">
+        <h3>Suggested Upstream PR Sequence (If Approved in Discussion)</h3>
+        <table>
+          <thead><tr><th>Step</th><th>Scope</th><th>Estimated Review Size</th></tr></thead>
+          <tbody>
+            <tr><td><strong>RFC First</strong></td><td>Share this brief + preset demos in GitHub Discussions to confirm whether OpenCE wants vendored Lua 5.4.9 + SAPP compatibility upstream.</td><td>Design Sign-Off</td></tr>
+            <tr><td><strong>PR 1</strong></td><td>4 standalone vanilla rule extensions (<code>force_team_spawns</code>, <code>kills_score</code>, <code>points_per_capture</code>, <code>multi_hill</code>) + unit tests.</td><td>Small (&lt; 250 lines)</td></tr>
+            <tr><td><strong>PR 2</strong></td><td>Vendored Lua 5.4.9 (<code>port/third_party/lua54/</code>) + sandboxed host runtime (<code>studio_lua.c</code>, <code>port_config.c</code> caps/toggles, <code>studio_gametype.c</code>).</td><td>Medium (with Reviewer Guide)</td></tr>
+            <tr><td><strong>PR 3</strong></td><td>Replicated entity/FX layer (<code>network_studio_fx.c</code>, 9 minimal <code>source/</code> hooks, <code>HALO_PORT_NETWORK_VERSION</code> bump to 45, <code>network_corrupt</code> tests).</td><td>Medium (with Reviewer Guide)</td></tr>
+            <tr><td><strong>PR 4</strong></td><td><code>STUDIO</code> gametype UI bank (with before/after captures) + Server Web UI script upload support + <code>docs/dedicated_server.md</code> updates.</td><td>Small (&lt; 300 lines)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script>
+    const ITEMS = [
+      // 12 Mutator Bricks
+      { kind: "mutator", tag: "Movement", name: "Grapple Hook", meta: "grapple_hook", desc: "Raycast any world surface or object with [Q] and zip toward the anchor with upward lift." },
+      { kind: "mutator", tag: "Movement", name: "Double Jump", meta: "double_jump", desc: "Press Jump again mid-air for a forward thruster boost with zero custom map physics edits." },
+      { kind: "mutator", tag: "World", name: "Shrinking Storm", meta: "shrinking_storm", desc: "Shrinking circular safe zone centered on map_center that damages players outside the ring." },
+      { kind: "mutator", tag: "Combat", name: "Vampiric Kills", meta: "vampiric_kills", desc: "Every kill restores shields & health to the killer and flashes an emerald surge." },
+      { kind: "mutator", tag: "Combat", name: "Headshot Bonus", meta: "headshot_bonus", desc: "Any bullet headshot ignores remaining vitality for an instant elimination." },
+      { kind: "mutator", tag: "Combat", name: "Killstreak Drops", meta: "killstreak_drops", desc: "Spawns an Overshield or Rocket Launcher beside any player hitting a 3-kill streak." },
+      { kind: "mutator", tag: "Camera & Scale", name: "Scale Madness", meta: "scale_madness", desc: "Start players tiny or normal, and optionally scale height + hitboxes per kill!" },
+      { kind: "mutator", tag: "World", name: "Low Gravity", meta: "low_gravity", desc: "Adjusts Halo world gravity multiplier (0.4x Moon) and disables fall damage cleanly." },
+      { kind: "mutator", tag: "Combat", name: "Smash Knockback", meta: "smash_knockback", desc: "Applies directional upward & knockback impulses on every hit based on damage." },
+      { kind: "mutator", tag: "Combat", name: "Spawn Protection", meta: "spawn_protection", desc: "Grants temporary spawn invulnerability until timer expires or player fires." },
+      { kind: "mutator", tag: "World", name: "Forge Cover Pack", meta: "forge_cover_pack", desc: "Drops 4 synced tactical cover props around map_center automatically on match start." },
+      { kind: "mutator", tag: "Camera & Scale", name: "Third-Person Cam", meta: "third_person_cam", desc: "Switches spawning players to 3rd-person orbit camera with !cam chat toggle." },
+
+      // 19 Playable Presets
+      { kind: "preset", tag: "team_slayer", name: "Prop Hunt", meta: "prop_hunt", desc: "Classic Hide & Seek on stock maps powered 100% by Lua 5.4 + Msg 108/109 dynamic collision_model disguises." },
+      { kind: "preset", tag: "team_slayer", name: "Prop Tag", meta: "prop_tag", desc: "Prop Hunt variant: caught Props immediately convert into Hunters until the final Prop is tagged!" },
+      { kind: "preset", tag: "slayer", name: "Mimic FFA", meta: "mimic_slayer", desc: "Free-for-All Mimic Slayer: copy scenery with [E], freeze with [Q], then unmask with shotguns and rockets!" },
+      { kind: "preset", tag: "slayer", name: "Storm BR", meta: "battle_royale", desc: "Shrinking Battle Royale circle centered on map_center with supply drops, 3D navpoints, and HUD storm radar." },
+      { kind: "preset", tag: "slayer", name: "Grapple FFA", meta: "grapple_arena", desc: "High-mobility Grappling Hook ([Q] raycast zip) + Air Dash + no fall damage on any stock map." },
+      { kind: "preset", tag: "slayer", name: "Smash Halo", meta: "super_smash_halo", desc: "Taking hits builds your Knockback % meter instead of standard death — high % launches fighters off the map!" },
+      { kind: "preset", tag: "slayer", name: "1 in Chambr", meta: "one_in_chamber", desc: "1-bullet lethal M6D Pistol + fatal melee. Every kill grants +1 round directly into the magazine!" },
+      { kind: "preset", tag: "gun_game", name: "Gun Game", meta: "gun_game_ladder", desc: "16-rung reverse progression Gun Game powered by Lua: melee kills demote victims; Oddball Skull kill wins!" },
+      { kind: "preset", tag: "team_slayer", name: "CS:GO S&D", meta: "csgo_economy", desc: "1-life tactical rounds, !buy cash economy, A/B Bomb Sites with hold-[E] plant/defuse, native countdown, halftime swap." },
+      { kind: "preset", tag: "team_slayer", name: "Freeze Tag", meta: "freeze_tag", desc: "Lethal hits freeze players into ice statues instead of dying! Teammates stand near a frozen ally to thaw them." },
+      { kind: "preset", tag: "team_slayer", name: "VIP Escort", meta: "vip_escort", desc: "Protect the golden VIP! Reaching the enemy extraction zone wins for Red; eliminating the VIP wins for Blue." },
+      { kind: "preset", tag: "team_slayer", name: "Squad RPG", meta: "squad_classes", desc: "5 selectable RPG classes (!class scout|heavy|sniper|medic|ghost) each with a unique [Q] active ability!" },
+      { kind: "preset", tag: "infection", name: "Alpha Inf", meta: "alpha_infection", desc: "Strong Alpha Zombies ([Q] leap impulse), automatic infection conversions, and buffed Last Man Standing survivor." },
+      { kind: "preset", tag: "slayer", name: "Titan Boss", meta: "juggernaut_titan", desc: "The Juggernaut grows to 1.4x scale with Overshield + Fuel Rod Gun + Target Navpoint! Killing the Titan claims the crown." },
+      { kind: "preset", tag: "team_slayer", name: "Horde Box", meta: "horde_mystery_box", desc: "Works with OpenCE Bots or PvP teams! Earn cash per kill and press [E] near Map Center Mystery Box for random weapons." },
+      { kind: "preset", tag: "king", name: "Chaos King", meta: "crazy_king_chaos", desc: "Moving King of the Hill where a global Chaos Mutator shuffles every 30s (Mini Spartans, Moon Gravity, Vampirism, Titans)!" },
+      { kind: "preset", tag: "oddball", name: "Hot Potato", meta: "oddball_hot_potato", desc: "Hold the Oddball Skull for points — but every 15s the Hot Potato ticks down to an AoE explosion unless dropped!" },
+      { kind: "preset", tag: "race", name: "Turbo Race", meta: "turbo_kart_race", desc: "Vehicle Race with [Q] Nitro Boost and Mystery Item Box powerups at checkpoints (Overshield / Speed / EMP)!" },
+      { kind: "preset", tag: "ctf", name: "Fort CTF", meta: "tactical_ctf_forts", desc: "Stock CTF upgraded with synced Forge cover crates around Red & Blue bases plus [Q] tactical sprint burst." }
+    ];
+
+    let activeKind = "all";
+    let searchQuery = "";
+
+    function esc(s) {
+      return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    }
+
+    function renderCatalog() {
+      const grid = document.getElementById("catalogGrid");
+      const q = searchQuery.trim().toLowerCase();
+      grid.innerHTML = ITEMS.map((it) => {
+        const matchKind = activeKind === "all" || it.kind === activeKind;
+        const hay = `${it.kind} ${it.tag} ${it.name} ${it.meta} ${it.desc}`.toLowerCase();
+        const matchQ = !q || hay.includes(q);
+        const cls = matchKind && matchQ ? "catalog-card" : "catalog-card hidden";
+        const badgeCls = it.kind === "mutator" ? "tag-info" : "tag-ok";
+        return `
+          <div class="${cls}">
+            <div class="catalog-head">
+              <span class="catalog-title">${esc(it.name)}</span>
+              <span class="tag ${badgeCls}">${esc(it.kind === "mutator" ? it.tag : "base: " + it.tag)}</span>
+            </div>
+            <div class="catalog-desc">${esc(it.desc)}</div>
+            <div class="catalog-meta">${esc(it.meta)}${it.kind === "preset" ? ".toml" : ""}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    document.querySelectorAll(".pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".pill").forEach((x) => x.classList.remove("active"));
+        btn.classList.add("active");
+        activeKind = btn.dataset.kind;
+        renderCatalog();
+      });
+    });
+
+    document.getElementById("catalogSearch").addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderCatalog();
+    });
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(showToast._tid);
+      showToast._tid = setTimeout(() => { el.style.display = "none"; }, 3500);
+    }
+
+    const RFC_MARKDOWN = [
+      "## RFC: Host-Authoritative Lua 5.4.9 Gametype Scripting + SAPP Migration Layer + Companion Creator",
+      "",
+      "Built as a working prototype atop OpenCE `main` (`f31a6545`) to enable custom modes (Prop Hunt, Freeze Tag, Smash Knockback, CS:GO Economy/S&D, Battle Royale, Squad Classes, Gun Game, etc.) as shareable `.toml` files with **zero custom maps** and **zero client script execution**.",
+      "",
+      "### Architecture & Security",
+      "- **Host-only sandboxed execution:** Vendored PUC-Rio Lua `5.4.9` (MIT, `port/third_party/lua54/`) runs strictly on the match host / dedicated server (`studio_lua.c`). `liolib`, `loslib`, `loadlib`, `ldblib`, `coroutine`, `dofile`, `loadfile`, `load`, and `collectgarbage` are omitted/stripped, with a 4 MiB allocator cap, sticky 150k-instruction watchdog (immune to nested `pcall`), 4096-byte string pattern limits, owned-object delete tracking, muted-player chat gating, and owner `port_config.c` controls (`server.lua_scripts`, `server.lua_allow_script_file`, `server.lua_allow_storage`).",
+      "- **Bounded replication (`network_studio_fx.c`):** Clients receive only validated state via `_distributed_message_studio_entity = 108` and `_distributed_message_studio_fx = 109` (strict NUL/ASCII HUD copy, `nav_type` + coordinate finite checks, tick/flash clamps, Forge prop recreation rate cap, up to 24 Forge props, 24 HUD slots, 8 navpoints, sounds, flashes).",
+      "- **Minimal `source/` touch:** 9 decompiled files touched (`+106/-23` lines total), marked with `port:` comments (`director.c`, `game_engine.c`, `game_engine_slayer.c`, `damage.c`, `objects.c`, `collision_models.c`, `collisions.c`, `render_objects.c`, `units.c`). Zero tag injection and zero per-map hacks.",
+      "- **SAPP compatibility:** Built-in prelude maps `OnScriptLoad`, `cb.*` callbacks, `say_all`, `player_present`, `player_alive`, `get_var`, and `sapp_timer`; companion Creator `v0.6.0` includes a SAPP auto-translator (converting legacy Halo PC RAM offsets into portable `StudioPlayer` calls) alongside 12 no-code Mutator Bricks, Web/Android importers, and 19 playable presets.",
+      "",
+      "### Verification So Far",
+      "- Windows x86 build passes `tools/network_format.py`, `tools/test_checkpoint_epoch.py`, and `halo.exe --version` (`OpenCE build-0`, Net v44).",
+      "- `29/29` exported TOML bundles parse cleanly through `server_toml.c` + `server_rotation.c`.",
+      "- `20/20` Lua 5.4 presets/stress scripts execute cleanly through vendored Lua 5.4.9 C VM across lifecycle events + 960 ticks.",
+      "",
+      "### Pre-PR Items Identified Against `AGENTS.md`",
+      "1. Bump `HALO_PORT_NETWORK_VERSION` (`44 -> 45`) for Msg 108/109.",
+      "2. Add `port_config.c` host enable/resource-limit settings + update `docs/dedicated_server.md` / `port/linux/README.md`.",
+      "3. Verify `ninja linux`, `ninja android`, `ninja web`, `tools/harness`, `tools/stagekit`, and `debug.network_corrupt` fuzzing.",
+      "4. Split into small single-feature PRs targeting `testing` once direction is approved.",
+      "",
+      "Would the OpenCE maintainers be interested in splitting/upstreaming parts or all of this (starting with small rule additions + host-side Lua 5.4 scripting RFC)?"
+    ].join("\n");
+
+    document.getElementById("btnCopyRfc").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(RFC_MARKDOWN);
+        showToast("Copied GitHub RFC Markdown to clipboard!");
+      } catch (_) {
+        prompt("Copy RFC Markdown:", RFC_MARKDOWN);
+      }
+    });
+
+    renderCatalog();
+  </script>
+</body>
+</html>

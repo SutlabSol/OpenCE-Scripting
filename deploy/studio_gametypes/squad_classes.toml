@@ -1,0 +1,105 @@
+# OpenCE Lua 5.4 Studio Gametype Bundle (Network v44 Compatible)
+# Drop into gametypes/ or push via PUT /api/gametypes/squad_classes
+base = "team_slayer"
+name = "Squad RPG"
+
+[universal]
+teams = true
+score_to_win = 50
+lives = 0
+respawn_time = 5
+respawn_time_growth = 0
+suicide_penalty = 0
+health = 100
+weapon_set = "normal"
+vehicle_set = "default"
+radar = true
+friend_indicators = true
+infinite_grenades = false
+no_shields = false
+invisible = false
+vehicle_riding = true
+odd_man_out = true
+generic_equipment = false
+
+[options]
+time_limit = 15
+friendly_fire = "off"
+friendly_fire_penalty = 0
+vehicle_respawn_time = 30
+auto_team_balance = true
+radar_players = "all"
+team_vehicles = "gametype"
+loadout = "custom"
+primary_weapon = "assault_rifle"
+secondary_weapon = "pistol"
+no_map_weapons = true
+hardcore = false
+force_team_spawns = false
+
+[slayer]
+no_death_bonus = false
+no_kill_penalty = false
+kill_in_order = false
+
+[studio]
+description = "5 selectable RPG classes (!class scout|heavy|sniper|medic|ghost) each with a unique [Q] active ability!"
+author = "OpenCE Studio"
+sapp_compat = false
+
+[script]
+lua = '''
+-- Squad Classes RPG + Active [Q] Abilities
+local CLASSES = {
+  scout  = { spd=1.32, hp=0.9, sh=0.8, pri='shotgun', sec='pistol', desc='[Q] Speed Dash' },
+  heavy  = { spd=0.86, hp=1.5, sh=2.0, pri='rocket_launcher', sec='assault_rifle', desc='[Q] Overshield Pulse' },
+  sniper = { spd=1.0,  hp=0.9, sh=1.0, pri='sniper_rifle', sec='pistol', desc='[Q] Brief Camo' },
+  medic  = { spd=1.08, hp=1.1, sh=1.2, pri='plasma_rifle', sec='pistol', desc='[Q] AoE Team Heal' },
+  ghost  = { spd=1.18, hp=0.8, sh=0.6, pri='needler', sec='plasma_pistol', desc='[Q] Blink Forward' },
+}
+local function apply_cls(pl, cid)
+  local c = CLASSES[cid] or CLASSES.scout
+  pl.data.cls = cid
+  pl:set_speed(c.spd); pl:set_max_vitality(c.hp, c.sh)
+  pl:strip_weapons(); pl:give_weapon(c.pri, {slot=2}); pl:give_weapon(c.sec, {slot=0})
+  pl:hud_text('Class: ' .. string.upper(cid) .. ' | ' .. c.desc .. ' | !classes')
+end
+studio.on('player_spawn', function(pl) apply_cls(pl, pl.data.cls or 'scout') end)
+studio.on('chat', function(pl, msg)
+  local lc = string.lower(msg)
+  if lc == '!classes' or lc == '!class' then
+    pl:chat('Classes: !class scout | heavy | sniper | medic | ghost'); return true
+  end
+  if string.sub(lc, 1, 7) == '!class ' then
+    local cid = string.sub(lc, 8)
+    if CLASSES[cid] then apply_cls(pl, cid); return true end
+  end
+end)
+studio.on('input_edge', function(pl, key)
+  if key ~= 'flashlight' or not pl:alive() then return end
+  local cid = pl.data.cls or 'scout'
+  local ok, rem = pl:cooldown('cls_q', 10.0)
+  if not ok then pl:chat(string.format('Ability cooldown %.1fs', rem)); return end
+  if cid == 'scout' then
+    local dx, dy = pl:aim_dir(); pl:add_vel((dx or 0)*0.4, (dy or 0)*0.4, 0.14)
+  elseif cid == 'heavy' then
+    pl:set_shields(2.5)
+  elseif cid == 'sniper' then
+    pl:set_camo(1.0); timer.after(4.0, function() if pl:alive() then pl:set_camo(0) end end)
+  elseif cid == 'medic' then
+    local mx, my, mz = pl:pos()
+    for _, a in ipairs(world.players()) do
+      if a:alive() and a:team() == pl:team() then
+        local ax, ay, az = a:pos()
+        if vec_dist(mx, my, mz, ax, ay, az) <= 6.0 then a:set_health(1.5); a:set_shields(1.5) end
+      end
+    end
+  elseif cid == 'ghost' then
+    local x, y, z = pl:pos(); local dx, dy = pl:aim_dir()
+    pl:set_pos(x + (dx or 0)*5.0, y + (dy or 0)*5.0, z + 0.4)
+  end
+  pl:play_sound('charge')
+end)
+'''
+
+# @studio-state: eyJtZXRhIjp7ImlkIjoic3F1YWRfY2xhc3NlcyIsIm5hbWUiOiJTcXVhZCBSUEciLCJhdXRob3IiOiJPcGVuQ0UgU3R1ZGlvIiwidmVyc2lvbiI6IjEuMC4wIiwiZGVzY3JpcHRpb24iOiI1IHNlbGVjdGFibGUgUlBHIGNsYXNzZXMgKCFjbGFzcyBzY291dHxoZWF2eXxzbmlwZXJ8bWVkaWN8Z2hvc3QpIGVhY2ggd2l0aCBhIHVuaXF1ZSBbUV0gYWN0aXZlIGFiaWxpdHkhIiwidGFncyI6WyJjbGFzc2VzIiwicnBnIiwiYWJpbGl0aWVzIl19LCJ0YXJnZXQiOiJtcCIsImJhc2UiOiJ0ZWFtX3NsYXllciIsInVuaXZlcnNhbCI6eyJ0ZWFtcyI6dHJ1ZSwic2NvcmVUb1dpbiI6NTAsImxpdmVzIjowLCJyZXNwYXduVGltZSI6NSwicmVzcGF3blRpbWVHcm93dGgiOjAsInN1aWNpZGVQZW5hbHR5IjowLCJoZWFsdGgiOjEwMCwid2VhcG9uU2V0Ijoibm9ybWFsIiwidmVoaWNsZVNldCI6ImRlZmF1bHQiLCJyYWRhciI6dHJ1ZSwiZnJpZW5kSW5kaWNhdG9ycyI6dHJ1ZSwiaW5maW5pdGVHcmVuYWRlcyI6ZmFsc2UsIm5vU2hpZWxkcyI6ZmFsc2UsImFsd2F5c0ludmlzaWJsZSI6ZmFsc2UsInZlaGljbGVSaWRpbmciOnRydWUsIm9kZE1hbk91dCI6dHJ1ZSwiZ2VuZXJpY0VxdWlwbWVudCI6ZmFsc2V9LCJvcHRpb25zIjp7InRpbWVMaW1pdCI6MTUsImZyaWVuZGx5RmlyZSI6Im9mZiIsImZyaWVuZGx5RmlyZVBlbmFsdHkiOjAsInZlaGljbGVSZXNwYXduVGltZSI6MzAsImF1dG9UZWFtQmFsYW5jZSI6dHJ1ZSwicmFkYXJQbGF5ZXJzIjoiYWxsIiwibG9hZG91dCI6ImN1c3RvbSIsInByaW1hcnlXZWFwb24iOiJhc3NhdWx0X3JpZmxlIiwic2Vjb25kYXJ5V2VhcG9uIjoicGlzdG9sIiwibm9NYXBXZWFwb25zIjp0cnVlLCJoYXJkY29yZSI6ZmFsc2UsImZvcmNlVGVhbVNwYXducyI6ZmFsc2UsInRlYW1WZWhpY2xlcyI6ImdhbWV0eXBlIn0sImNoZWF0cyI6eyJzdGFydGluZ0NsaXAiOi0xLCJzdGFydGluZ1Jlc2VydmUiOi0xLCJpbmZpbml0ZUFtbW8iOmZhbHNlLCJib3R0b21sZXNzQ2xpcCI6ZmFsc2UsIm5vRmFsbERhbWFnZSI6ZmFsc2UsInJlZmxleGl2ZURhbWFnZSI6ZmFsc2UsImhlYWRzaG90SW5zdGFraWxsIjpmYWxzZX0sImVuZ2luZSI6eyJzbGF5ZXIiOnsibm9EZWF0aEJvbnVzIjpmYWxzZSwibm9LaWxsUGVuYWx0eSI6ZmFsc2UsImtpbGxJbk9yZGVyIjpmYWxzZX0sImN0ZiI6eyJhc3NhdWx0IjpmYWxzZSwicmVzZXRPbkNhcHR1cmUiOmZhbHNlLCJmbGFnTXVzdFJlc2V0IjpmYWxzZSwiZmxhZ0F0SG9tZVRvU2NvcmUiOnRydWUsInNpbmdsZUZsYWdUaW1lIjoxODAsImtpbGxzU2NvcmUiOmZhbHNlLCJwb2ludHNQZXJDYXB0dXJlIjo1fSwia2luZyI6eyJtb3ZpbmdIaWxsIjpmYWxzZSwibXVsdGlIaWxsIjoxfSwib2RkYmFsbCI6eyJyYW5kb21TdGFydCI6dHJ1ZSwiYmFsbFNwYXduRGVsYXkiOnRydWUsInNwZWVkV2l0aEJhbGwiOiJub3JtYWwiLCJ0cmFpdFdpdGhCYWxsIjoibm9uZSIsInRyYWl0V2l0aG91dEJhbGwiOiJub25lIiwiYmFsbFNwYXduQ291bnQiOjF9LCJyYWNlIjp7InJhY2VUeXBlIjoibm9ybWFsIiwidGVhbVNjb3JpbmciOiJtaW5pbXVtIn19LCJyb2xlQXNzaWdubWVudCI6InNpbmdsZSIsImp1Z2dlcm5hdXRSb2xlIjoiIiwicm9sZXMiOlt7ImlkIjoic3RhbmRhcmQiLCJsYWJlbCI6IlNwYXJ0YW4iLCJjaGF0Q29tbWFuZCI6IiFjbGFzcyBzdGFuZGFyZCIsImlzRGVmYXVsdCI6dHJ1ZSwic3BlZWQiOjEsIm1heFNoaWVsZHMiOjEsImhlYWx0aCI6MSwiYWN0aXZlQ2FtbyI6MCwiZGFtYWdlTXVsdCI6MSwibWVsZWVNdWx0IjoxLCJwcmltYXJ5V2VhcG9uIjoiYXNzYXVsdF9yaWZsZSIsInNlY29uZGFyeVdlYXBvbiI6InBpc3RvbCIsImZyYWdHcmVuYWRlcyI6MiwicGxhc21hR3JlbmFkZXMiOjAsInN0YXJ0aW5nQ2xpcCI6LTEsInN0YXJ0aW5nUmVzZXJ2ZSI6LTEsImhlYWRzaG90SW5zdGFraWxsIjpmYWxzZSwidGFyZ2V0TmF2cG9pbnQiOmZhbHNlLCJhbGxvd1ZlaGljbGVzIjp0cnVlLCJhbGxvd1BpY2t1cHMiOnRydWUsImFybW9yQ29sb3IiOiIjMjg5NmZmIn1dLCJzaG9wIjpbXSwicmVtYXBzIjpbXSwiem9uZXMiOltdLCJmb3JnZVByb3BzIjpbXSwidHJpZ2dlcnMiOltdLCJtdXRhdG9ycyI6W3siaWQiOiJncmFwcGxlX2hvb2siLCJlbmFibGVkIjpmYWxzZSwicGFyYW1zIjp7InJhbmdlIjoyNCwicHVsbFNwZWVkIjowLjQ1LCJjb29sZG93biI6My41fX0seyJpZCI6ImRvdWJsZV9qdW1wIiwiZW5hYmxlZCI6ZmFsc2UsInBhcmFtcyI6eyJib29zdFoiOjAuMjQsImZvcndhcmRQdXNoIjowLjE2LCJjb29sZG93biI6Mi41fX0seyJpZCI6InNocmlua2luZ19zdG9ybSIsImVuYWJsZWQiOmZhbHNlLCJwYXJhbXMiOnsic3RhcnRSYWRpdXMiOjY1LCJtaW5SYWRpdXMiOjgsInNocmlua1BlclNlYyI6MC40NSwiZHBzIjowLjE4fX0seyJpZCI6InZhbXBpcmljX2tpbGxzIiwiZW5hYmxlZCI6ZmFsc2UsInBhcmFtcyI6eyJzaGllbGRSZXN0b3JlIjowLjYsImhlYWx0aFJlc3RvcmUiOjAuNH19LHsiaWQiOiJoZWFkc2hvdF9ib251cyIsImVuYWJsZWQiOmZhbHNlLCJwYXJhbXMiOnsiZW5hYmxlZEdsb2JhbCI6dHJ1ZX19LHsiaWQiOiJraWxsc3RyZWFrX2Ryb3BzIiwiZW5hYmxlZCI6ZmFsc2UsInBhcmFtcyI6eyJzdHJlYWtSZXEiOjMsInJld2FyZFRhZyI6Im92ZXJzaGllbGQifX0seyJpZCI6InNjYWxlX21hZG5lc3MiLCJlbmFibGVkIjpmYWxzZSwicGFyYW1zIjp7ImJhc2VTY2FsZSI6MC42NSwic2NhbGVQZXJLaWxsIjowLjEyLCJtYXhTY2FsZSI6MS42NX19LHsiaWQiOiJsb3dfZ3Jhdml0eSIsImVuYWJsZWQiOmZhbHNlLCJwYXJhbXMiOnsiZ3Jhdml0eU11bHQiOjAuNDIsIm5vRmFsbERhbWFnZSI6dHJ1ZX19LHsiaWQiOiJzbWFzaF9rbm9ja2JhY2siLCJlbmFibGVkIjpmYWxzZSwicGFyYW1zIjp7ImltcHVsc2VTdHJlbmd0aCI6MC4yOH19LHsiaWQiOiJzcGF3bl9wcm90ZWN0aW9uIiwiZW5hYmxlZCI6ZmFsc2UsInBhcmFtcyI6eyJzZWNvbmRzIjozfX0seyJpZCI6ImZvcmdlX2NvdmVyX3BhY2siLCJlbmFibGVkIjpmYWxzZSwicGFyYW1zIjp7InNwcmVhZCI6NS41LCJzY2FsZSI6MX19LHsiaWQiOiJ0aGlyZF9wZXJzb25fY2FtIiwiZW5hYmxlZCI6ZmFsc2UsInBhcmFtcyI6eyJkZWZhdWx0VGhpcmRQZXJzb24iOnRydWV9fV0sInNjcmlwdCI6eyJtb2RlIjoiY3VzdG9tIiwiY3VzdG9tTHVhIjoiLS0gU3F1YWQgQ2xhc3NlcyBSUEcgKyBBY3RpdmUgW1FdIEFiaWxpdGllc1xubG9jYWwgQ0xBU1NFUyA9IHtcbiAgc2NvdXQgID0geyBzcGQ9MS4zMiwgaHA9MC45LCBzaD0wLjgsIHByaT0nc2hvdGd1bicsIHNlYz0ncGlzdG9sJywgZGVzYz0nW1FdIFNwZWVkIERhc2gnIH0sXG4gIGhlYXZ5ICA9IHsgc3BkPTAuODYsIGhwPTEuNSwgc2g9Mi4wLCBwcmk9J3JvY2tldF9sYXVuY2hlcicsIHNlYz0nYXNzYXVsdF9yaWZsZScsIGRlc2M9J1tRXSBPdmVyc2hpZWxkIFB1bHNlJyB9LFxuICBzbmlwZXIgPSB7IHNwZD0xLjAsICBocD0wLjksIHNoPTEuMCwgcHJpPSdzbmlwZXJfcmlmbGUnLCBzZWM9J3Bpc3RvbCcsIGRlc2M9J1tRXSBCcmllZiBDYW1vJyB9LFxuICBtZWRpYyAgPSB7IHNwZD0xLjA4LCBocD0xLjEsIHNoPTEuMiwgcHJpPSdwbGFzbWFfcmlmbGUnLCBzZWM9J3Bpc3RvbCcsIGRlc2M9J1tRXSBBb0UgVGVhbSBIZWFsJyB9LFxuICBnaG9zdCAgPSB7IHNwZD0xLjE4LCBocD0wLjgsIHNoPTAuNiwgcHJpPSduZWVkbGVyJywgc2VjPSdwbGFzbWFfcGlzdG9sJywgZGVzYz0nW1FdIEJsaW5rIEZvcndhcmQnIH0sXG59XG5sb2NhbCBmdW5jdGlvbiBhcHBseV9jbHMocGwsIGNpZClcbiAgbG9jYWwgYyA9IENMQVNTRVNbY2lkXSBvciBDTEFTU0VTLnNjb3V0XG4gIHBsLmRhdGEuY2xzID0gY2lkXG4gIHBsOnNldF9zcGVlZChjLnNwZCk7IHBsOnNldF9tYXhfdml0YWxpdHkoYy5ocCwgYy5zaClcbiAgcGw6c3RyaXBfd2VhcG9ucygpOyBwbDpnaXZlX3dlYXBvbihjLnByaSwge3Nsb3Q9Mn0pOyBwbDpnaXZlX3dlYXBvbihjLnNlYywge3Nsb3Q9MH0pXG4gIHBsOmh1ZF90ZXh0KCdDbGFzczogJyAuLiBzdHJpbmcudXBwZXIoY2lkKSAuLiAnIHwgJyAuLiBjLmRlc2MgLi4gJyB8ICFjbGFzc2VzJylcbmVuZFxuc3R1ZGlvLm9uKCdwbGF5ZXJfc3Bhd24nLCBmdW5jdGlvbihwbCkgYXBwbHlfY2xzKHBsLCBwbC5kYXRhLmNscyBvciAnc2NvdXQnKSBlbmQpXG5zdHVkaW8ub24oJ2NoYXQnLCBmdW5jdGlvbihwbCwgbXNnKVxuICBsb2NhbCBsYyA9IHN0cmluZy5sb3dlcihtc2cpXG4gIGlmIGxjID09ICchY2xhc3Nlcycgb3IgbGMgPT0gJyFjbGFzcycgdGhlblxuICAgIHBsOmNoYXQoJ0NsYXNzZXM6ICFjbGFzcyBzY291dCB8IGhlYXZ5IHwgc25pcGVyIHwgbWVkaWMgfCBnaG9zdCcpOyByZXR1cm4gdHJ1ZVxuICBlbmRcbiAgaWYgc3RyaW5nLnN1YihsYywgMSwgNykgPT0gJyFjbGFzcyAnIHRoZW5cbiAgICBsb2NhbCBjaWQgPSBzdHJpbmcuc3ViKGxjLCA4KVxuICAgIGlmIENMQVNTRVNbY2lkXSB0aGVuIGFwcGx5X2NscyhwbCwgY2lkKTsgcmV0dXJuIHRydWUgZW5kXG4gIGVuZFxuZW5kKVxuc3R1ZGlvLm9uKCdpbnB1dF9lZGdlJywgZnVuY3Rpb24ocGwsIGtleSlcbiAgaWYga2V5IH49ICdmbGFzaGxpZ2h0JyBvciBub3QgcGw6YWxpdmUoKSB0aGVuIHJldHVybiBlbmRcbiAgbG9jYWwgY2lkID0gcGwuZGF0YS5jbHMgb3IgJ3Njb3V0J1xuICBsb2NhbCBvaywgcmVtID0gcGw6Y29vbGRvd24oJ2Nsc19xJywgMTAuMClcbiAgaWYgbm90IG9rIHRoZW4gcGw6Y2hhdChzdHJpbmcuZm9ybWF0KCdBYmlsaXR5IGNvb2xkb3duICUuMWZzJywgcmVtKSk7IHJldHVybiBlbmRcbiAgaWYgY2lkID09ICdzY291dCcgdGhlblxuICAgIGxvY2FsIGR4LCBkeSA9IHBsOmFpbV9kaXIoKTsgcGw6YWRkX3ZlbCgoZHggb3IgMCkqMC40LCAoZHkgb3IgMCkqMC40LCAwLjE0KVxuICBlbHNlaWYgY2lkID09ICdoZWF2eScgdGhlblxuICAgIHBsOnNldF9zaGllbGRzKDIuNSlcbiAgZWxzZWlmIGNpZCA9PSAnc25pcGVyJyB0aGVuXG4gICAgcGw6c2V0X2NhbW8oMS4wKTsgdGltZXIuYWZ0ZXIoNC4wLCBmdW5jdGlvbigpIGlmIHBsOmFsaXZlKCkgdGhlbiBwbDpzZXRfY2FtbygwKSBlbmQgZW5kKVxuICBlbHNlaWYgY2lkID09ICdtZWRpYycgdGhlblxuICAgIGxvY2FsIG14LCBteSwgbXogPSBwbDpwb3MoKVxuICAgIGZvciBfLCBhIGluIGlwYWlycyh3b3JsZC5wbGF5ZXJzKCkpIGRvXG4gICAgICBpZiBhOmFsaXZlKCkgYW5kIGE6dGVhbSgpID09IHBsOnRlYW0oKSB0aGVuXG4gICAgICAgIGxvY2FsIGF4LCBheSwgYXogPSBhOnBvcygpXG4gICAgICAgIGlmIHZlY19kaXN0KG14LCBteSwgbXosIGF4LCBheSwgYXopIDw9IDYuMCB0aGVuIGE6c2V0X2hlYWx0aCgxLjUpOyBhOnNldF9zaGllbGRzKDEuNSkgZW5kXG4gICAgICBlbmRcbiAgICBlbmRcbiAgZWxzZWlmIGNpZCA9PSAnZ2hvc3QnIHRoZW5cbiAgICBsb2NhbCB4LCB5LCB6ID0gcGw6cG9zKCk7IGxvY2FsIGR4LCBkeSA9IHBsOmFpbV9kaXIoKVxuICAgIHBsOnNldF9wb3MoeCArIChkeCBvciAwKSo1LjAsIHkgKyAoZHkgb3IgMCkqNS4wLCB6ICsgMC40KVxuICBlbmRcbiAgcGw6cGxheV9zb3VuZCgnY2hhcmdlJylcbmVuZClcbiIsInNhcHBDb21wYXQiOmZhbHNlLCJzY3JpcHRGaWxlIjoiIn19
