@@ -10,22 +10,171 @@
   <a href="docs/LUA_SCRIPTING.md"><img src="https://img.shields.io/badge/Docs-Lua_5.4_Studio-10b981?style=for-the-badge" alt="Lua 5.4 Studio Guide"></a>
 </p>
 
-**OpenCE Scripting** ([SutlabSol/OpenCE-Scripting](https://github.com/SutlabSol/OpenCE-Scripting)) extends [OpenCommunityEdition/OpenCE](https://github.com/OpenCommunityEdition/OpenCE) (synced with upstream `main`) with:
+**OpenCE Scripting** ([SutlabSol/OpenCE-Scripting](https://github.com/SutlabSol/OpenCE-Scripting)) extends [OpenCommunityEdition/OpenCE](https://github.com/OpenCommunityEdition/OpenCE) (synced with upstream `main`) with a **host-authoritative sandboxed Lua 5.4.9 scripting runtime (`STUDIO` gametypes)**, **SAPP compatibility**, **additive wire replication (`Msg 108` & `Msg 109`)**, and the cross-platform **OpenCE Gametype Creator (`v0.6.0`)**.
 
-- **Host-authoritative sandboxed Lua 5.4.9 scripting (`[studio]` / `[script]` in `gametypes/*.toml`):** Run custom modes (Prop Hunt, CS:GO Economy, Search & Destroy, Gun Game, Freeze Tag, Boss Battle, Zombie Survival, Dodgeball, Juggernaut, SAPP ports) on stock, Custom Edition, and MCC maps with zero custom map downloads.
-- **SAPP Migration Layer:** Built-in compatibility callbacks (`OnScriptLoad`, `say_all`, `player_present`, `get_var`, `timer`) plus an offline SAPP script translator.
-- **Cross-Platform Out of the Box:** Supported across **Windows, Linux, Android (in-app `.toml` importer), Web/WASM (OPFS Gametypes importer), and Dedicated Servers**, plus the **OpenCE Gametype Creator (`gametype-creator/`)** for Windows, Linux, macOS, and Web PWA.
-- **19 Ready-to-Play Presets Included:** All releases ship `deploy/studio_gametypes/*.toml` pre-installed in `gametypes/`. See [docs/LUA_SCRIPTING.md](docs/LUA_SCRIPTING.md) and [docs/OpenCE_Lua_Studio_Dev_Brief.html](docs/OpenCE_Lua_Studio_Dev_Brief.html).
+- **Zero Custom Maps Required:** Scripts inspect live scenario anchors (`map.anchor`), player spawns (`map.spawns`), and loaded map scenery (`map.scenery_catalog`), letting you play Prop Hunt, CS:GO Economy, Battle Royale, Smash Bros, Freeze Tag, Zombies, Dodgeball, and SAPP ports directly on stock, Custom Edition, and MCC maps.
+- **Vanilla Wire Compatibility (`HALO_PORT_NETWORK_VERSION = 44`):** Scripts run **only on the match host or dedicated server**. Joining clients never download or execute Lua code and remain 100% network-compatible via bounded state sync (`_distributed_message_studio_entity` / `_distributed_message_studio_fx`).
+- **All OpenCE Platforms Supported:** Works out of the box across **Windows, Linux, Dedicated Servers, Android APK (`GametypeImportActivity`), Web/WASM (`gametypes-worker.js` OPFS importer)**, and **macOS / Linux / Windows / PWA Gametype Creator**.
+- **19 Ready-to-Play Presets & 12 Mutator Bricks Included:** All desktop releases pre-package [`deploy/studio_gametypes/*.toml`](deploy/studio_gametypes) into `gametypes/`.
+
+See the quick guide in [docs/LUA_SCRIPTING.md](docs/LUA_SCRIPTING.md) and the full engineering overview in [docs/OpenCE_Lua_Studio_Dev_Brief.html](docs/OpenCE_Lua_Studio_Dev_Brief.html).
 
 ---
 
-**OpenCE** (Open Community Edition) is an open source port of the Halo: Combat Evolved decompilation (Halo CE) based on an early Xbox development build (2342) and forked from
-[bnunu/halo-1](https://github.com/bnunu/halo-1). The project aims to enhance the existing game and adds many features, such as 128-player multiplayer, online campaign co-op, mod packs, field-of-view settings, a server browser, peer-to-peer hosting, automatic map downloads, voice chat, support for Custom Edition maps and much more! 
+## Table of Contents (OpenCE Scripting)
 
-The game runs natively on **Windows, Linux, Android** and in the **web browser** with nothing to install. A macOS port is in progress. Worth noting that it is not an emulator, **the game's own code is compiled for each platform** with a new layer in place of the Xbox's hardware. Runs on OpenGL (Android is on OpenGL ES and WebGL 2 in the browser). Sound, input, gamepads are all handled through SDL3. The game currently draws a frame every refresh of your display with Smooth Motion enabled, while the simulation runs at 30 ticks just like the original Xbox. 
+- [Architecture & Wire Protocol (`v44` + `Msg 108/109`)](#architecture--wire-protocol-v44--msg-108109)
+- [Security Model & Host Controls](#security-model--host-controls)
+- [Lua 5.4.9 API & SAPP Compatibility](#lua-549-api--sapp-compatibility)
+- [OpenCE Gametype Creator (`gametype-creator/`, `v0.6.0`)](#opence-gametype-creator-gametype-creator-v060)
+- [Included Starter Presets (19 Playable Modes)](#included-starter-presets-19-playable-modes)
+- [Cross-Platform Usage Guide](#cross-platform-usage-guide)
+- [Automated Verification & Test Suites](#automated-verification--test-suites)
+- [Upstream OpenCE Features, Building & Licensing](#a-copy-of-halo-combat-evolved-is-required)
 
-<img width="1284" height="1007" alt="The game running on Windows" src="https://github.com/user-attachments/assets/0a4412e1-f6d3-48ed-8e17-0a374c2122f1" />
-<p align="center"><em>OpenCE running on Windows (release build)</em></p>
+---
+
+## Architecture & Wire Protocol (`v44` + `Msg 108/109`)
+
+1. **Single Portable `.toml` Bundle (`gametypes/<slug>.toml`, `<= 256 KiB`):**
+   - Extends OpenCE's standard `server_toml.c` format with optional `[studio]` metadata (`description`, `author`, `sapp_compat`, `script_file`) and `[script]` (`lua` inline source, `file`, `sapp_compat`).
+   - Standard/vanilla `.toml` gametypes work identically alongside Studio bundles and remain unaffected when no `[studio]`/`[script]` table is loaded.
+   - Appear in the multiplayer menu under **Select Gametype → STUDIO** (`port/assets/menus/ce/strings.xml`), on dedicated servers via `sv_map` / `sv_gametype_reload`, and in the dedicated server Web Admin UI with a `STUDIO` badge and **Reload Studio** button.
+2. **Additive Replication Messages (`port/linux/game/network_studio_fx.c`):**
+   - **Msg `108` (`_distributed_message_studio_entity`):** Replicates per-player dynamic disguise scenery/object definition index (`render_objects.c` + `collision_models.c` dynamic hitbox swap), yaw lock & ground-slope alignment, player scale quantization (`0.25x..4.0x`), 3rd-person orbit camera flag (`director.c`), and entity taunt sound triggers.
+   - **Msg `109` (`_distributed_message_studio_fx`):** Replicates native HUD countdown timer state, up to `24` per-slot HUD text banners, screen flash fade cues, `3D` spatial/unspatialized sound triggers, up to `8` dynamic navpoints, and up to `24` runtime Stock-Map Forge scenery props.
+
+---
+
+## Security Model & Host Controls
+
+All Lua execution is **host-authoritative only**; clients execute zero untrusted script code. Both the embedded Lua VM and network/TOML parsers are hardened against untrusted `.toml` bundles and malicious chat/network inputs:
+
+- **Stripped Standard Libraries (`port/third_party/lua54/` + `studio_lua.c`):**
+  - `liolib.c`, `loslib.c`, `loadlib.c`, `lcorolib.c`, `ldblib.c`, `linit.c`, `lua.c`, and `luac.c` are omitted at compile time (documenting MIT notice in [`port/third_party/lua54/LICENSE`](port/third_party/lua54/LICENSE)).
+  - Only `base`, `table`, `string`, `math`, and `utf8` are opened; `dofile`, `loadfile`, `load`, `collectgarbage`, and `coroutine` are forced to `nil` at state initialization.
+- **CPU, Memory & ReDoS Defenses (`studio_lua.c`):**
+  - **Custom Allocator Cap (`studio_lua_alloc`):** Strictly enforces a **`4 MiB`** VM heap cap per match.
+  - **Sticky Instruction Watchdog:** Arms `LUA_MASKCOUNT` at **`150,000` instructions**. On timeout, `studio_lua_watchdog` re-arms itself with a **`1`-instruction sticky hook** while `call_depth > 0` so nested `pcall` loops cannot escape, and automatically halts the VM after **`3` consecutive timeouts**.
+  - **ReDoS & String Expansion Guard:** Wraps `string.find`, `string.match`, `string.gmatch`, `string.gsub`, and `string.rep` with a **`4,096`-byte** string/output cap and **`256`-byte** pattern cap.
+  - **C-Side Bounded Cooldowns:** `pl:cooldown(key, sec)` stores state in a fixed C buffer (`128` entries) rather than an unbounded Lua table.
+- **World, Entity & Storage Guards:**
+  - **Pure C89 Finite Math Checks (`studio_finite_f` / `studio_fx_finite_f`):** IEEE-754 finite checks avoid `-std=gnu89 -D__STRICT_ANSI__` issues and reject `NaN`/`Inf` coordinates beyond `±5000` units (`<= 10000` over Msg `109`).
+  - **Owned Spawn Quotas:** Lua `world.spawn()` is capped at **`8` spawns/tick** and **`64` active tracked objects**, and `world.delete()` only removes object handles owned by the active Lua VM.
+  - **Chat & Traceback Protection (`network_chat.c`):** Muted players (`chat_mute_find()`) are blocked before `studio_gametype_chat_command()` runs; runtime Lua errors log full details to host logs while broadcasting a generic notice (`"[Studio] Script error (see host log)"`).
+  - **Strict TOML & Storage Safety (`server_toml.c`, `studio_runtime.c`):** Whitelists `[studio]` and `[script]` keys/types, rejects non-`.lua` / path-traversal / absolute paths in `server_gametype_script_path_valid()`, and persists `storage.get`/`set` into namespaced, newline-sanitized atomic temp files (`_studio_storage_<slug>.dat`, flushed every 300 ticks, round/map end, and shutdown).
+- **Packet Validation (`network_studio_fx.c`):** Rejects unreliable/out-of-state client control messages, validates every Msg `108`/`109` tag group (`SOUND_DEFINITION_TAG`, `OBJECT_DEFINITION_TAG`), clamps timer/flash/nav ticks, strips non-printable HUD characters via bounded copying, and caps client Forge prop rebuilds (`<= 24` ops per `30` ticks).
+
+### Host Configuration Controls (`config.toml` & Env Vars)
+
+| `config.toml` Key | Environment Variable | Default | Purpose |
+| --- | --- | --- | --- |
+| `server.lua_scripts` | `HALO_SERVER_LUA_SCRIPTS` | `true` | Enable or disable host-side sandboxed Lua 5.4 script execution (`false` runs base C rules only). |
+| `server.lua_allow_script_file` | `HALO_SERVER_LUA_SCRIPT_FILE` | `false` | Permit external `[studio].script_file` / `[script].file` `.lua` loads from `gametypes/` (keep `false` for inline-only bundles). |
+| `server.lua_allow_storage` | `HALO_SERVER_LUA_STORAGE` | `true` | Allow per-gametype namespaced persistent storage (`storage.get` / `storage.set`). |
+
+---
+
+## Lua 5.4.9 API & SAPP Compatibility
+
+- **Core Lua Namespaces:**
+  - `studio`: `on(event, fn)`, `off(id)`, `remap(kind, from_tag, to_tag)`, `set_cheat(name, val)`, `log(msg)`
+  - `world`: `players()`, `player(slot)`, `spawn(tag, x, y, z)`, `delete(obj)`, `spawn_prop(tag, x, y, z, yaw, scale)`, `delete_prop(slot)`, `clear_props()`, `raycast(...)`, `navpoint(...)`, `clear_navpoint(slot)`, `play_sound(...)`, `set_gravity(g)`, `aoe_damage(...)`
+  - `map`: `name()`, `anchor(name)`, `spawns()`, `scenery_catalog(wl, bl)`
+  - `match`: `broadcast(msg)`, `set_timer(sec, opts)`, `clear_timer()`, `end_round(team, reason)`, `end_game()`, `swap_teams()`, `tick()`, `seconds()`, `data`
+  - `bots` & `storage` & `timer`: `bots.wanted_count()`, `bots.is_bot(slot)`, `storage.get(k)`, `storage.set(k, v)`, `timer.after(sec, fn)`, `timer.every(sec, fn)`, `timer.cancel(id)`
+  - `StudioPlayer` methods: `alive()`, `team()`, `set_team()`, `score()`, `add_score()`, `pos()`, `eye_pos()`, `aim_dir()`, `vel()`, `set_pos()`, `set_vel()`, `add_vel()`, `health()`, `set_health()`, `shields()`, `set_shields()`, `set_max_vitality()`, `speed()`, `set_speed()`, `set_camo()`, `give_weapon()`, `strip_weapons()`, `ammo()`, `set_ammo()`, `give_grenades()`, `active_weapon()`, `kill()`, `freeze()`, `enter_vehicle()`, `exit_vehicle()`, `hud_text()`, `chat()`, `play_sound()`, `screen_flash()`, `set_scale()`, `set_camera()`, `set_model()`, `clear_model()`, `set_damage_mult()`, `set_melee_mult()`, `set_headshot_instakill()`, `set_allow_vehicles()`, `set_allow_pickups()`, `set_nav_target()`, `set_walk_locked()`, `get_prop_model()`, `cooldown(key, sec)`
+- **Dispatched Events:** `match_start`, `match_end`, `tick`, `player_join`, `player_leave`, `player_pre_spawn`, `player_spawn`, `kill`, `damage_pre`, `lethal_damage`, `input_edge`, `weapon_fire`, `chat`.
+- **SAPP Compatibility & Offline Translator:** Optional `sapp_compat = true` prelude supports `OnScriptLoad`, `OnScriptUnload`, `register_callback`, `cb.EVENT_*`, `say`, `say_all`, `player_present`, `player_alive`, `get_var`, and `timer`/`sapp_timer`. The Gametype Creator also includes an automatic **SAPP Translator** (`src/core/sappTranslator.ts`) that converts Windows Halo PC RAM offset patterns (`read_dword`, `write_float`, `get_dynamic_player`) into portable `StudioPlayer` / `world` calls.
+
+---
+
+## OpenCE Gametype Creator (`gametype-creator/`, `v0.6.0`)
+
+A companion visual studio built with **React + TypeScript + Tailwind + Tauri v2**, available as a native desktop app (**Windows, Linux, macOS**) and an installable cross-platform **Web PWA**:
+
+1. **Tier 1 — 12 Stackable Mutator Bricks (Zero Code):** Mix and configure any combination visually:
+   - `grapple_hook` — Grappling Hook (`[Q]` Flashlight)
+   - `double_jump` — Air Dash / Double Jump (`[Jump]`)
+   - `shrinking_storm` — Battle Royale Storm Ring
+   - `vampiric_kills` — Vampiric Lifesteal on Kill
+   - `headshot_bonus` — SWAT Headshot Instakill
+   - `killstreak_drops` — Killstreak Care Packages
+   - `scale_madness` — Mini Spartans / Grow on Streak
+   - `low_gravity` — Low Gravity / Moon Physics
+   - `smash_knockback` — Smash Bros Knockback Impulse
+   - `spawn_protection` — Spawn Protection Invulnerability
+   - `forge_cover_pack` — Stock-Map Midfield Forge Cover
+   - `third_person_cam` — Third-Person Orbit Camera (`!cam`)
+2. **Tier 2 — Visual Mode Designer:** Configure vanilla Halo rules, cheats, custom Role/Class loadouts, `!buy` cash shop, Tag Remaps, Smart Map Zones with interactive **2D `.map` Radar & Scenery Tag Inspector** (parses Xbox `v5`, PC `v7`, Custom Edition `v609`), Stock-Map Forge props (up to `24`), and visual Event Triggers.
+3. **Tier 3 — Script Studio, Linter & Deployment:** Full Lua editor with SAPP migration translator, offline `server_toml` + Lua sandbox linter, shareable `#gt=` URL state links, one-click native **Save & Launch** / **Dedicated Server** (`halo` / `halo.exe`), and live **HTTP RCON push + `sv_gametype_reload`**.
+
+```sh
+# Run or build Gametype Creator locally
+cd gametype-creator
+npm ci
+npm run typecheck && npm run test:core && npm run build
+cargo build --release --manifest-path src-tauri/Cargo.toml   # Optional native desktop binary
+```
+
+---
+
+## Included Starter Presets (19 Playable Modes)
+
+| File (`deploy/studio_gametypes/`) | Menu Name | Base Engine | Gameplay Summary |
+| --- | --- | --- | --- |
+| `alpha_infection.toml` | `Alpha Inf` | `infection` | Strong Alpha Zombies (`[Q]` leap impulse), infection conversion, buffed Last Man Standing. |
+| `battle_royale.toml` | `Storm BR` | `slayer` | Shrinking Battle Royale ring centered on `map_center` with supply drops & HUD radar. |
+| `crazy_king_chaos.toml` | `Chaos King` | `king` | Moving King of the Hill with random Chaos Mutators every 30s (Mini Spartans, Moon Grav, Vampirism, Titans). |
+| `csgo_economy.toml` | `CS:GO S&D` | `team_slayer` | 1-life tactical rounds, `!buy` economy, A/B Bomb Sites (`[E]` plant/defuse), timer, halftime swap. |
+| `freeze_tag.toml` | `Freeze Tag` | `team_slayer` | Lethal hits freeze players into ice statues; teammates stand nearby to thaw allies. |
+| `grapple_arena.toml` | `Grapple FFA` | `slayer` | High-mobility `[Q]` raycast grappling hook, air dash, and zero fall damage. |
+| `gun_game_ladder.toml` | `Gun Game` | `gun_game` | 16-rung reverse progression ladder; melee demotes victims; Oddball Skull kill wins. |
+| `horde_mystery_box.toml` | `Horde Box` | `team_slayer` | Works with OpenCE Bots or PvP teams; spend kill cash at the Mystery Box (`[E]`) for random weapons. |
+| `juggernaut_titan.toml` | `Titan Boss` | `slayer` | `1.4x` scaled Juggernaut with Overshield + Fuel Rod Gun + navpoint crown transfer on death. |
+| `mimic_slayer.toml` | `Mimic FFA` | `slayer` | Free-for-All disguise deathmatch: copy scenery (`[E]`), lock (`[Q]`), ambush with rockets & shotguns. |
+| `oddball_hot_potato.toml` | `Hot Potato` | `oddball` | Holding the skull scores points, but every 15s it triggers an AoE detonation unless dropped. |
+| `one_in_chamber.toml` | `1 in Chambr` | `slayer` | 1-bullet lethal M6D Pistol + fatal melee; every elimination refunds +1 chambered round. |
+| `prop_hunt.toml` | `Prop Hunt` | `team_slayer` | Classic Hide & Seek on stock maps using `[E]` scenery disguise, `[Q]` lock, 3rd-person cam & dynamic hitboxes. |
+| `prop_tag.toml` | `Prop Tag` | `team_slayer` | Caught Props immediately convert into Hunters until the final Prop is eliminated. |
+| `squad_classes.toml` | `Squad RPG` | `team_slayer` | 5 selectable classes (`!class scout\|heavy\|sniper\|medic\|ghost`) with active `[Q]` abilities. |
+| `super_smash_halo.toml` | `Smash Halo` | `slayer` | Hits accumulate knockback `%` instead of health death — high `%` launches fighters flying. |
+| `tactical_ctf_forts.toml` | `Fort CTF` | `ctf` | Stock CTF augmented with synced Forge base cover crates & `[Q]` sprint bursts. |
+| `turbo_kart_race.toml` | `Turbo Race` | `race` | Vehicle Race featuring `[Q]` Nitro Boost and checkpoint Mystery Boxes (Overshield / Speed / EMP). |
+| `vip_escort.toml` | `VIP Escort` | `team_slayer` | Escort the golden VIP to the extraction anchor to win for Red, or assassinate the VIP for Blue. |
+
+---
+
+## Cross-Platform Usage Guide
+
+| Platform | How to Install & Run `.toml` Gametypes |
+| --- | --- |
+| **Windows / Linux Desktop** | Place `.toml` files in `gametypes/` next to `halo.exe` / `halo` (all 19 presets ship pre-installed in release builds). Select under **Create Game → Select Gametype → STUDIO**. |
+| **Dedicated Server** | Drop `.toml` files into the server's `gametypes/` folder. Run `sv_map bloodgulch prop_hunt`, manage via the Web Admin UI (`STUDIO` chips + **Reload Studio**), or run `sv_gametype_reload` to hot-reload without restarting. |
+| **Android APK** | Tap **Import Studio gametypes** on initial setup or use the launcher icon shortcut (**Import Studio gametypes** → `GametypeImportActivity`) to pick `.toml` files safely, or push via `adb push *.toml /sdcard/Android/data/com.halo.decomp/files/gametypes/`. |
+| **Web / Browser (WASM)** | Open the **Gametypes** panel in the Web launcher (`#gametypes-panel`) and select `.toml` bundles (`gametypes-worker.js` stores them in OPFS `/data/gametypes/`). Host offline or over WebRTC rooms. |
+| **Gametype Creator (macOS / Linux / Win / PWA)** | Use the native Tauri desktop app on Windows/Linux/macOS (`gametype-creator/`) or open the static **Web PWA** bundle on any desktop/mobile browser. |
+
+---
+
+## Automated Verification & Test Suites
+
+```sh
+# 1. Preset validation & Lua 5.4 sandbox invariants
+python -m pytest -q tools/test_studio_lua.py tools/test_deploy_gametypes.py tools/test_checkpoint_epoch.py
+
+# 2. Wire format & dedicated server Admin UI checks
+python tools/network_format.py
+node --test tools/server_ui_tests/
+
+# 3. Web OPFS gametypes/mods/maps worker checks
+node --test "port/web/tests/*.test.js"
+
+# 4. Gametype Creator typecheck & core compiler/linter tests
+cd gametype-creator && npm run typecheck && npm run test:core
+```
+
+---
 
 ## A copy of Halo: Combat Evolved is required
 
@@ -51,9 +200,21 @@ storage for the site - nothing is uploaded ([port/web/README.md](port/web/README
 
 ## Download
 
-GitHub Actions builds the game for each commit. 
+### OpenCE Scripting (`v0.6.0`) Releases
 
-Builds for latest release:
+Releases of this fork (including pre-installed Lua 5.4 Studio presets and the companion Gametype Creator) are published on [**SutlabSol/OpenCE-Scripting Releases**](https://github.com/SutlabSol/OpenCE-Scripting/releases/latest):
+
+| Package | Contents & Target Platforms | Download |
+| --- | --- | --- |
+| **Windows Client & Server** | Complete `halo.exe`, `SDL3.dll`, `brokers.txt`, `masters.txt`, docs, third-party notices, + `gametypes/` (4 vanilla + 19 Lua Studio presets) | [halo-windows-release.zip](https://github.com/SutlabSol/OpenCE-Scripting/releases/latest/download/halo-windows-release.zip) |
+| **Gametype Creator (Windows)** | Native Tauri Windows desktop app (`OpenCE-Gametype-Creator-v0.6.0.exe`) + 19 presets + docs | [OpenCE-Gametype-Creator-v0.6.0-windows.zip](https://github.com/SutlabSol/OpenCE-Scripting/releases/latest/download/OpenCE-Gametype-Creator-v0.6.0-windows.zip) |
+| **Gametype Creator (Web PWA)** | Cross-platform static PWA for Windows, macOS, Linux, Android, and iOS browsers | [OpenCE-Gametype-Creator-v0.6.0-web-pwa.zip](https://github.com/SutlabSol/OpenCE-Scripting/releases/latest/download/OpenCE-Gametype-Creator-v0.6.0-web-pwa.zip) |
+| **Studio Presets Pack** | All 19 Lua 5.4 Studio `.toml` bundles for drop-in use on Linux, Android, Web, and Dedicated Servers | [OpenCE-Studio-Gametypes-Pack-v0.6.0.zip](https://github.com/SutlabSol/OpenCE-Scripting/releases/latest/download/OpenCE-Studio-Gametypes-Pack-v0.6.0.zip) |
+| **Checksums** | SHA-256 verification sums for all release archives (`sha256sum -c SHA256SUMS`) | [SHA256SUMS](https://github.com/SutlabSol/OpenCE-Scripting/releases/latest/download/SHA256SUMS) |
+
+GitHub Actions workflows ([`build.yml`](.github/workflows/build.yml), [`gametype-creator.yml`](.github/workflows/gametype-creator.yml)) also build **Linux**, **Android APK**, **Web/WASM**, and **Linux/macOS/Windows Gametype Creator** targets on push.
+
+### Upstream OpenCE (`OpenCommunityEdition/OpenCE`) Reference Builds
 
 | Platform | Release | Debug | Guide |
 | --- | --- | --- | --- |
@@ -403,7 +564,7 @@ version (`AGPL-3.0-or-later`). It comes with no warranty. The full text is in
   your version (section 13). The game as released has its source here, and
   each release's source is its tag (`build-<n>`).
 - **Third-party code, fonts and art** keep their own licences, which are
-  next to them (`port/third_party`, `port/assets/fonts`,
+  next to them (`port/third_party` — including Lua `5.4.9` under the MIT Licence in [`port/third_party/lua54/LICENSE`](port/third_party/lua54/LICENSE), `port/assets/fonts`,
   `port/assets/icons`, `port/assets/text_filter`). The release downloads and
   the web site's `licenses.txt` carry their notices.
 - **Halo is not covered.** The licence covers the work of OpenCE's authors.
