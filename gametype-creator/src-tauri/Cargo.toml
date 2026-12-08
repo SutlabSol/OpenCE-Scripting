@@ -1,6 +1,6 @@
 [package]
 name = "opence-gametype-creator"
-version = "0.8.0"
+version = "0.8.2"
 description = "OpenCE Gametype Creator — Cross-Platform Studio & Compiler for OpenCE Multiplayer Gametypes."
 authors = ["OpenCE Studio"]
 edition = "2021"

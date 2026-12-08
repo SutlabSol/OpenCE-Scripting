@@ -42,6 +42,7 @@ void studio_host_set_player_trait(short slot, real damage_mult, real melee_mult,
 	int headshot_instakill, int allow_vehicles, int allow_pickups, int nav_target, int frozen);
 void studio_host_get_player_trait(short slot, real *damage_mult, real *melee_mult,
 	int *headshot_instakill, int *allow_vehicles, int *allow_pickups, int *nav_target, int *frozen);
+void studio_host_set_player_speed(short slot, real speed_mult);
 long studio_host_resolve_tag(char const *group_name, char const *query);
 void studio_host_resolve_anchor(char const *anchor_name, real_point3d *out_pos);
 boolean studio_host_give_weapon(long player_index, char const *tag_name, short slot_pref, short clip, short reserve);

@@ -640,6 +640,8 @@ static void studio_fx_sync_local_presentation(void)
 		st.enabled = (g_fx.timer_flags & STUDIO_FX_TIMER_ENABLED) != 0;
 		st.paused = (g_fx.timer_flags & STUDIO_FX_TIMER_PAUSED) != 0;
 		st.corner = 1;
+		st.x = 24;
+		st.y = 84;
 		hud_messaging_port_timer_set(&st);
 		g_fx.applied_timer_flags = g_fx.timer_flags;
 		g_fx.applied_timer_ticks = g_fx.timer_ticks;
@@ -1002,9 +1004,29 @@ void network_studio_fx_initialize_for_new_map(void)
 					studio_fx_catalog_add(pal->reference.index);
 			}
 		}
+		if (g_fx.catalog_count < 6)
+		{
+			for (i = 0; i < scnr->equipment_palette.count; i++)
+			{
+				struct scenario_object_palette_entry const *pal = TAG_BLOCK_GET_ELEMENT(
+					&scnr->equipment_palette, i, struct scenario_object_palette_entry);
+				if (studio_fx_def_valid(pal->reference.index, FALSE, 3.5f))
+					studio_fx_catalog_add(pal->reference.index);
+			}
+		}
+		if (g_fx.catalog_count < 6)
+		{
+			for (i = 0; i < scnr->weapon_palette.count; i++)
+			{
+				struct scenario_object_palette_entry const *pal = TAG_BLOCK_GET_ELEMENT(
+					&scnr->weapon_palette, i, struct scenario_object_palette_entry);
+				if (studio_fx_def_valid(pal->reference.index, FALSE, 3.5f))
+					studio_fx_catalog_add(pal->reference.index);
+			}
+		}
 	}
 
-	if (g_fx.catalog_count < 6)
+	if (g_fx.catalog_count < 4)
 	{
 		for (i = 0; i < (long)(sizeof(fallback_items) / sizeof(fallback_items[0])); i++)
 		{

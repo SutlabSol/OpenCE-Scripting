@@ -30,16 +30,16 @@ studio.on('player_spawn', function(pl)
   pl.data.streak = 0
   pl:hud_text('[Q] Squad Vehicle (' .. CFG.rally_cooldown .. 's) | Streak ' .. CFG.airstrike_streak .. ' -> [E] Drop')
 end)
-studio.on('kill', function(ev)
-  if ev.attacker and ev.attacker ~= ev.victim then
-    ev.attacker.data.streak = (ev.attacker.data.streak or 0) + 1
-    local st = ev.attacker.data.streak
+studio.on('kill', function(k, v)
+  if k and k ~= v then
+    k.data.streak = (k.data.streak or 0) + 1
+    local st = k.data.streak
     if st == CFG.airstrike_streak then
-      ev.attacker:hud_text('STREAK ' .. st .. '! Press [E] for Overshield + Rocket Drop!')
-      ev.attacker:play_sound('charge')
+      k:hud_text('STREAK ' .. st .. '! Press [E] for Overshield + Rocket Drop!')
+      k:play_sound('charge')
     end
   end
-  if ev.victim then ev.victim.data.streak = 0 end
+  if v then v.data.streak = 0 end
 end)
 studio.on('input_edge', function(pl, key)
   if not pl:alive() then return end
@@ -106,20 +106,29 @@ local CFG = {
   lms_shields = 3.0,
 }
 local lms_announced = false
+local function count_infected(plist)
+  local n = 0
+  for _, p in ipairs(plist) do
+    if p:team() == 1 then n = n + 1 end
+  end
+  return n
+end
 studio.on('match_start', function()
   lms_announced = false
-  local plist = world.players()
-  for i = 1, math.min(CFG.alpha_count, #plist) do
-    if plist[i] then plist[i]:set_team(1) end
-  end
-  match.broadcast('MEGA INFECTION: ' .. math.min(CFG.alpha_count, #plist) .. ' Alpha Infected unleashed!')
+  match.broadcast('MEGA INFECTION: Alphas emerge on first spawn — hold out or spread the hive!')
 end)
 studio.on('player_spawn', function(pl)
+  local plist = world.players()
+  local want_alphas = (#plist >= 2) and math.min(CFG.alpha_count, math.max(1, math.floor(#plist / 4))) or 0
+  if want_alphas > 0 and count_infected(plist) < want_alphas and pl:team() ~= 1 then
+    pl:set_team(1)
+    match.broadcast(pl.name .. ' spawned as an ALPHA INFECTED!')
+  end
   if pl:team() == 1 then
     pl:set_speed(CFG.infected_speed)
     pl:set_melee_mult(2.5)
     pl:strip_weapons()
-    pl:give_weapon('oddball_skull', { slot=1 })
+    pl:give_weapon('oddball_skull', { slot=2 })
     pl:hud_text('HIVE INFECTED: Hunt down Survivors!')
   else
     pl:set_speed(1.0)
@@ -137,6 +146,12 @@ timer.every(0.5, function()
       humans = humans + 1
       last_human = p
     end
+  end
+  if infected == 0 and humans >= 2 and plist[1] then
+    plist[1]:set_team(1)
+    plist[1]:kill()
+    match.broadcast(plist[1].name .. ' selected as ALPHA INFECTED!')
+    return
   end
   if not lms_announced and humans == 1 and infected >= 2 and last_human and last_human:alive() then
     lms_announced = true
@@ -341,19 +356,24 @@ local CFG = {
   slam_cooldown = 12,
   max_titans = 4,
 }
-studio.on('match_start', function()
-  local plist = world.players()
-  local titans = 0
-  for _, p in ipairs(plist) do
-    if titans < CFG.max_titans then
-      p:set_team(0); titans = titans + 1
-    else
-      p:set_team(1)
-    end
+local function count_titans()
+  local n = 0
+  for _, p in ipairs(world.players()) do
+    if p:team() == 0 then n = n + 1 end
   end
-  match.broadcast('128P RAID: Bring down the ' .. titans .. ' Red Titans! Titans press [Q] for Ground Slam!')
+  return n
+end
+studio.on('match_start', function()
+  match.broadcast('128P RAID: Bring down the Red Titans! Titans press [Q] for Ground Slam!')
 end)
 studio.on('player_spawn', function(pl)
+  local plist = world.players()
+  local want_titans = math.min(CFG.max_titans, math.max(1, math.floor(#plist / 4)))
+  if pl:team() ~= 0 and count_titans() < want_titans then
+    pl:set_team(0)
+  elseif pl:team() == 0 and count_titans() > want_titans then
+    pl:set_team(1)
+  end
   if pl:team() == 0 then
     pl:set_scale(CFG.boss_scale)
     pl:set_max_vitality(CFG.boss_hp, CFG.boss_hp)

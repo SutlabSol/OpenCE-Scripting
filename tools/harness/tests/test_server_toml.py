@@ -13,9 +13,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from harness import CHECK_FAILED, build, function, mutated, read, run  # noqa: E402
 
 CASES = ["example", "base-name", "sections", "values", "comments", "duplicates", "malformed", "size", "every-rule",
-         "name-valid", "riding-key"]
+         "name-valid", "riding-key", "studio-script"]
 
-FUNCTIONS = ("server_gametype_file_name_valid", "gametype_value_text", "gametype_error", "server_gametype_file_parse")
+FUNCTIONS = ("server_gametype_file_name_valid", "server_gametype_script_path_valid", "gametype_value_text",
+             "gametype_error", "server_gametype_file_parse")
 
 # a fault in server_toml.c, the function it is in, and the case that must catch it
 NEGATIVE_CONTROLS = {
@@ -49,6 +50,11 @@ NEGATIVE_CONTROLS = {
     "riding-wrong-table": (('RULE_BOOLEAN("vehicle_riding", "riding", "universal",', 'RULE_BOOLEAN("vehicle_riding", "riding", "options",'),
                            "server_rotation.c", "riding-key"),
     "empty-name": (("return index > 0;", "return 1;"), "server_gametype_file_name_valid", "name-valid"),
+    "script-path-traversal": (('strstr(rel, "..")', '0'), "server_gametype_script_path_valid", "studio-script"),
+    "script-path-ext": (("tolower((unsigned char)rel[len - 1]) != 'a'", "0"), "server_gametype_script_path_valid",
+                        "studio-script"),
+    "studio-unknown-key": (('ok = gametype_error(file, sub_val.lineno, "invalid [studio] key %s%s", sub_key, "");', ''),
+                           "server_gametype_file_parse", "studio-script"),
 }
 
 

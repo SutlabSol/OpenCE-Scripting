@@ -174,4 +174,14 @@ int render_prepare_texture(void const *header);
 /* port/linux/game/material_prepare.c: optional loading-only shader selection. */
 #include "../game/material_prepare.h"
 
+/* Studio entity visual, bounds, camera and hitbox overrides
+(port/linux/game/network_studio_fx.c) */
+struct collision_model_instance;
+unsigned char network_studio_fx_is_disguised_object(long object_index);
+unsigned char network_studio_fx_render_override(long object_index, long *model_index_out,
+	struct real_matrix4x3 const **matrices_out, char const **perms_out);
+unsigned char network_studio_fx_camera_following(long unit_index);
+void network_studio_fx_override_bounds(long object_index, union real_point3d *center, float *radius);
+unsigned char network_studio_fx_collision_instance(long object_index, struct collision_model_instance *instance);
+
 #endif

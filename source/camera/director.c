@@ -405,14 +405,10 @@ short director_desired_perspective(
 	}
 
 	/* port: MCC weapon cameras & Studio third-person camera override */
+	if (mcc_camera_weapon_following(unit_index) || network_studio_fx_camera_following(unit_index))
 	{
-		boolean network_studio_fx_camera_following(long unit_index);
-
-		if (mcc_camera_weapon_following(unit_index) || network_studio_fx_camera_following(unit_index))
-		{
-			*perspective = _director_perspective_third_person;
-			following = TRUE;
-		}
+		*perspective = _director_perspective_third_person;
+		following = TRUE;
 	}
 
 	return following;

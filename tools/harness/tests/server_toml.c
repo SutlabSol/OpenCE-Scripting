@@ -243,7 +243,7 @@ int main(int argc, char **argv)
 			file.error_line);
 		return 0;
 	}
-	/* 64 KB at most; only the length given is read */
+	/* 256 KB at most; only the length given is read */
 	CASE("size")
 	{
 		static char text[SERVER_GAMETYPE_FILE_MAXIMUM_SIZE + 64];
@@ -254,11 +254,11 @@ int main(int argc, char **argv)
 		text[SERVER_GAMETYPE_FILE_MAXIMUM_SIZE - 1] = '\n';
 		text[SERVER_GAMETYPE_FILE_MAXIMUM_SIZE] = 0;
 		CHECK(server_gametype_file_parse(text, SERVER_GAMETYPE_FILE_MAXIMUM_SIZE, &file),
-			"a 64 KB file was refused: %s", file.error);
+			"a 256 KB file was refused: %s", file.error);
 		text[SERVER_GAMETYPE_FILE_MAXIMUM_SIZE] = '\n';
 		text[SERVER_GAMETYPE_FILE_MAXIMUM_SIZE + 1] = 0;
 		CHECK(!server_gametype_file_parse(text, SERVER_GAMETYPE_FILE_MAXIMUM_SIZE + 1, &file) &&
-			strstr(file.error, "the file is larger than 64 KB"), "a larger file was taken: %s", file.error);
+			strstr(file.error, "the file is larger than 256 KB"), "a larger file was taken: %s", file.error);
 		snprintf(text, sizeof(text), "base = \"ctf\"\n[bogus]\n");
 		CHECK(server_gametype_file_parse(text, 13, &file), "read past the length: %s", file.error);
 		return 0;
@@ -362,6 +362,45 @@ int main(int argc, char **argv)
 		CHECK(server_gametype_file_name_valid(repeated('n', SERVER_GAMETYPE_SIZE - 6)), "the longest name was refused");
 		CHECK(!server_gametype_file_name_valid(repeated('n', SERVER_GAMETYPE_SIZE - 5)), "a name too long was taken");
 		CHECK(!server_gametype_file_name_valid(repeated('n', 200)), "a 200 character name was taken");
+		return 0;
+	}
+	CASE("studio-script")
+	{
+		CHECK(parse(
+			"base = \"team_slayer\"\n"
+			"name = \"Prop Hunt\"\n"
+			"[studio]\n"
+			"author = \"OpenCE\"\n"
+			"description = \"Props hide\"\n"
+			"script_file = \"modes/prop_hunt.lua\"\n"
+			"sapp_compat = false\n"
+			"[script]\n"
+			"lua = \"studio.on('match_start', function() end)\"\n"
+			"file = \"helpers-1/util.lua\"\n"
+			"sapp_compat = false\n"),
+			"valid [studio]+[script] refused: %s (line %d)", file.error, file.error_line);
+		CHECK(file.is_studio == 1 && !strcmp(file.studio_description, "Props hide"), "studio fields not parsed");
+		CHECK(refused(
+			"base = \"slayer\"\n"
+			"[studio]\n"
+			"bogus_key = true\n",
+			"invalid [studio] key", 3), "unknown [studio] key accepted: %s", file.error);
+		CHECK(refused(
+			"base = \"slayer\"\n"
+			"[studio]\n"
+			"script_file = \"../escape.lua\"\n",
+			"script_file must be a safe relative .lua path", 3), "unsafe script_file accepted: %s", file.error);
+		CHECK(server_gametype_script_path_valid("prop_hunt.lua"), "valid script path refused");
+		CHECK(server_gametype_script_path_valid("modes/my_script-1.lua"), "valid nested script path refused");
+		CHECK(!server_gametype_script_path_valid(""), "empty path accepted");
+		CHECK(!server_gametype_script_path_valid("../evil.lua"), "traversal path accepted");
+		CHECK(!server_gametype_script_path_valid("/abs.lua"), "leading slash accepted");
+		CHECK(!server_gametype_script_path_valid("a//b.lua"), "double slash accepted");
+		CHECK(!server_gametype_script_path_valid("a\\b.lua"), "backslash accepted");
+		CHECK(!server_gametype_script_path_valid("evil.txt"), "non-lua extension accepted");
+		CHECK(!server_gametype_script_path_valid("evil.lux"), "bad last char accepted");
+		CHECK(!server_gametype_script_path_valid("a.lu"), "truncated extension accepted");
+		CHECK(!server_gametype_script_path_valid(repeated('a', 120)), "overlong script path accepted");
 		return 0;
 	}
 	fprintf(stderr, "unknown case: %s\n", case_name);

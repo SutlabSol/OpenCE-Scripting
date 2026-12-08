@@ -386,9 +386,6 @@ real_matrix4x3 const *first_person_legs_node_matrices(long object_index, real_ma
 real_rgb_color const *shield_color_colors(long unit_index, real_rgb_color const *colors);
 /* port: port/linux/game/overshield_effect.c */
 real const *overshield_effect_values(long unit_index, real const *values);
-/* port: port/linux/game/network_studio_fx.c (Studio entity visual override) */
-boolean network_studio_fx_render_override(long object_index, long *model_index_out,
-	real_matrix4x3 const **matrices_out, char const **perms_out);
 
 
 /* port: the shadows drawn in batches, each batch's maps one after another

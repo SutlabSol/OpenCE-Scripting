@@ -285,7 +285,7 @@ timer.every(0.15, function()
           end
         end
       end
-      ang:freeze(watched)
+      ang:freeze(watched, false)
       ang:set_walk_locked(watched)
       if watched then ang:hud_text('WATCHED — FROZEN!') else ang:hud_text('UNSEEN — STRIKE!') end
     end
@@ -379,6 +379,7 @@ local CFG = {
 }
 studio.on('match_start', function()
   local cx, cy, cz = map.anchor('map_center')
+  if not cx then return end
   local cat = map.scenery_catalog()
   if #cat > 0 then
     for i = 1, 8 do
@@ -390,13 +391,15 @@ studio.on('match_start', function()
 end)
 studio.on('player_spawn', function(pl)
   pl:strip_weapons()
-  local cx, cy, cz = map.anchor('map_center')
-  local ang = math.random() * math.pi * 2
-  local x, y, z = cx + math.cos(ang)*7, cy + math.sin(ang)*7, cz + 0.5
-  pl:set_pos(x, y, z)
-  local veh = world.spawn(CFG.vehicle_tag, x, y, z + 0.4)
-  if veh then timer.after(0.1, function() if pl:alive() then pl:enter_vehicle(veh, 0) end end) end
-  pl:hud_text('SUMO HOGS | [Q] Nitro Ram | Stay inside the ring!')
+  local x, y, z = pl:pos()
+  if not x then return end
+  local veh = world.spawn(CFG.vehicle_tag, x, y, z + 0.35)
+  if veh then
+    pl:enter_vehicle(veh, 0)
+    pl:hud_text('SUMO HOGS | [Q] Nitro Ram | Stay inside the ring!')
+  else
+    pl:hud_text('SUMO HOGS: ' .. CFG.vehicle_tag .. ' tag not available on this map!')
+  end
 end)
 studio.on('input_edge', function(pl, key)
   if key == 'flashlight' and pl:alive() and pl:cooldown('sumo_nitro', 4.0) then
@@ -407,6 +410,7 @@ studio.on('input_edge', function(pl, key)
 end)
 timer.every(1.0, function()
   local cx, cy = map.anchor('map_center')
+  if not cx then return end
   local r = math.max(CFG.min_radius, CFG.start_radius - match.seconds() * CFG.shrink_rate)
   for _, pl in ipairs(world.players()) do
     if pl:alive() then

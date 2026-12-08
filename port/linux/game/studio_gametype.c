@@ -79,7 +79,8 @@ struct studio_player_traits
 	int allow_vehicles;
 	int allow_pickups;
 	int nav_target;
-	int frozen;
+	int frozen; /* 0 = off, 1 = frozen (killable), 2 = frozen + invincible */
+	real speed_mult; /* < 0.0f = inherit base engine */
 	boolean joined;
 	unsigned long prev_control_flags;
 	short prev_zoom_level;
@@ -377,6 +378,17 @@ long studio_host_resolve_tag(char const *group_name, char const *query)
 	return studio_search_loaded_tag(OBJECT_DEFINITION_TAG, query);
 }
 
+void studio_host_set_player_speed(short slot, real speed_mult)
+{
+	struct player_datum *player;
+
+	if (!VALID_INDEX(slot, HALO_PORT_MAXIMUM_NETWORK_PLAYERS))
+		return;
+	studio.players[slot].speed_mult = speed_mult;
+	if (speed_mult >= 0.0f && (player = distributed_player(slot)) != NULL && !player->quit_out_of_game)
+		player->speed_multiplier = speed_mult;
+}
+
 void studio_host_resolve_anchor(char const *anchor, real_point3d *out)
 {
 	struct scenario *scnr = global_scenario_get();
@@ -505,18 +517,34 @@ void studio_host_resolve_anchor(char const *anchor, real_point3d *out)
 boolean studio_host_give_weapon(long player_index, char const *tag_name, short slot_pref, short clip, short reserve)
 {
 	struct player_datum *player = player_try_and_get(player_index);
+	struct unit_datum *unit;
 	long def_index;
 	struct object_placement_data placement;
 	long weapon_index;
 	struct weapon_datum *weapon;
 
-	if (!player || player->unit_index == NONE)
+	if (!player || player->unit_index == NONE || (unit = unit_try_and_get(player->unit_index)) == NULL)
 		return FALSE;
 	def_index = studio_host_resolve_tag("weapon", tag_name);
 	if (def_index == NONE)
 		return FALSE;
 
+	/* Free the active weapon when carrying 2 weapons and not replacing all, so additive gives succeed. */
+	if (slot_pref != _unit_add_weapon_replace && unit_get_weapon_count(player->unit_index) >= 2)
+	{
+		long cur_w = VALID_INDEX(unit->unit.current_weapon_index, MAXIMUM_WEAPONS_PER_UNIT)
+			? unit->unit.weapon_object_indices[unit->unit.current_weapon_index] : NONE;
+		if (cur_w != NONE)
+		{
+			unit_drop_current_weapon(player->unit_index, TRUE);
+			if (object_try_and_get(cur_w))
+				object_delete(cur_w);
+		}
+	}
+
 	object_placement_data_new(&placement, def_index, NONE);
+	placement.position = unit->object.position;
+	placement.position.z += 0.25f;
 	weapon_index = object_new(&placement);
 	if (weapon_index == NONE)
 		return FALSE;
@@ -806,6 +834,7 @@ static void studio_reset_player_traits(short slot)
 	studio.players[slot].headshot_instakill = -1;
 	studio.players[slot].allow_vehicles = 1;
 	studio.players[slot].allow_pickups = 1;
+	studio.players[slot].speed_mult = -1.0f;
 	studio.players[slot].prev_zoom_level = NONE;
 	studio.players[slot].prev_weapon_index = NONE;
 	studio.players[slot].last_melee_tick = -1000L;
@@ -958,10 +987,12 @@ static void studio_update(void)
 			continue;
 		}
 
-		/* Keep frozen lock and vehicle restrictions active */
-		if (studio.players[slot].frozen)
+		/* Persist Lua speed overrides against base-engine decay/resets and keep frozen state synced */
+		if (studio.players[slot].speed_mult >= 0.0f)
+			player->speed_multiplier = studio.players[slot].speed_mult;
+		if (studio.players[slot].frozen > 0)
 		{
-			SET_FLAG(unit->object.damage_flags, _object_cannot_take_damage_bit, TRUE);
+			SET_FLAG(unit->object.damage_flags, _object_cannot_take_damage_bit, studio.players[slot].frozen >= 2);
 			unit_scripting_suspended(player->unit_index, TRUE);
 		}
 		if (!studio.players[slot].allow_vehicles && unit->object.parent_object_index != NONE)
@@ -1130,6 +1161,7 @@ void studio_gametype_postspawn(long player_index)
 	if (!studio.active || slot == NONE || network_game_distributed_client())
 		return;
 	studio.players[slot].frozen = 0;
+	studio.players[slot].speed_mult = -1.0f;
 	studio.players[slot].has_prev_weapon = FALSE;
 
 	if ((studio.starting_clip >= 0 || studio.starting_reserve >= 0) &&

@@ -1,4 +1,4 @@
-export const APP_VERSION = "0.8.0";
+export const APP_VERSION = "0.8.2";
 
 export interface ReleaseNoteEntry {
   version: string;
@@ -8,6 +8,26 @@ export interface ReleaseNoteEntry {
 }
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
+  {
+    version: "0.8.2",
+    date: "2026-12-08",
+    title: "HUD Timer Placement Fix & Studio Gameplay Engine Bugfixes",
+    highlights: [
+      "Moved Studio HUD countdown timer cleanly below the shield & health bar (corner=1, x=24, y=84) so it no longer overlaps HUD elements.",
+      "Fixed systemic Studio C engine bugs: pl:set_speed() now persists across Slayer/Oddball/Race engine updates, pl:give_weapon() spawns weapons at player coordinates and frees slots when holding 2 weapons, pl:add_vel()/set_vel() detach grounded bipeds cleanly so movement impulses launch reliably, pl:freeze(true, false) supports killable freezes for Weeping Angels, and Lua errors display directly in host notices.",
+      "Fixed preset script logic in warzone_128, mega_infection, raid_boss_128, weeping_angels, and sumo_hogs across all 47 exported gametypes.",
+    ],
+  },
+  {
+    version: "0.8.1",
+    date: "2026-12-08",
+    title: "Upstream Merge-Rule Cleanups, Palette Fallbacks & C Harness Adversarial Tests",
+    highlights: [
+      "Centralized Studio FX source/ engine hook prototypes in halo_linux_source_fixups.h so decompiled source files follow upstream OpenCE conventions cleanly.",
+      "Documented server.lua_scripts, server.lua_allow_script_file, and server.lua_allow_storage in port/linux/README.md and prioritized scenario equipment/weapon palettes ahead of hardcoded tag fallbacks in network_studio_fx.c.",
+      "Updated tools/harness/tests/test_server_toml.py (256 KiB bound + [studio]/[script] + traversal guards) and added test_studio_fx_decode.py covering untrusted Msg 108/109 decoding & 128P HUD packing.",
+    ],
+  },
   {
     version: "0.8.0",
     date: "2026-12-08",

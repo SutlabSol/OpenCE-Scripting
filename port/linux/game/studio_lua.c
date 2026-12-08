@@ -26,6 +26,8 @@ OpenCE Studio gametypes (-std=gnu89).
 #include "sound/sound_definitions.h"
 #include "tag_files/tag_files.h"
 #include "tag_files/tag_groups.h"
+#include "units/bipeds.h"
+#include "units/unit_definitions.h"
 #include "units/units.h"
 #include "bots.h"
 #include "network_chat.h"
@@ -218,11 +220,15 @@ static void studio_lua_watchdog(lua_State *L, lua_Debug *ar)
 
 static void studio_lua_report_error(char const *where, char const *err)
 {
+	char notice[140];
+
 	platform_log("[studio_lua] %s: %s", where ? where : "error", err ? err : "unknown error");
 	if (g_lua.current_tick == 0 || g_lua.current_tick - g_lua.last_error_tick >= 90)
 	{
 		g_lua.last_error_tick = g_lua.current_tick;
-		network_chat_host_notice_player(NONE, "[Studio] Script error (see host log)");
+		snprintf(notice, sizeof(notice), "[Studio] Lua (%s): %.90s",
+			where ? where : "err", err ? err : "unknown error");
+		network_chat_host_notice_player(NONE, notice);
 	}
 }
 
@@ -576,20 +582,35 @@ static int l_player_set_pos(lua_State *L)
 	return 0;
 }
 
+static void studio_detach_biped_for_impulse(long unit_index, struct object_datum *target,
+	real vx, real vy, real vz)
+{
+	struct biped_datum *biped = biped_try_and_get(unit_index);
+	if (!biped || (vx * vx + vy * vy + vz * vz) <= 0.002f)
+		return;
+	SET_FLAG(biped->object.flags, _object_on_ground_bit, FALSE);
+	SET_FLAG(biped->object.flags, _object_at_rest_bit, FALSE);
+	SET_FLAG(biped->biped.flags, _biped_airborne_bit, TRUE);
+	/* Grounded Halo biped walk physics overwrites horizontal velocity below threshold, so lift slightly. */
+	if ((vx * vx + vy * vy) > 0.02f && target->object.translational_velocity.k < 0.08f)
+		target->object.translational_velocity.k = 0.08f;
+}
+
 static int l_player_set_vel(lua_State *L)
 {
 	short slot = studio_check_player_slot(L, 1);
 	real vx = (real)luaL_checknumber(L, 2);
 	real vy = (real)luaL_checknumber(L, 3);
 	real vz = (real)luaL_checknumber(L, 4);
-	struct unit_datum *u = studio_unit_for_slot(slot, NULL);
+	struct player_datum *p = NULL;
+	struct unit_datum *u = studio_unit_for_slot(slot, &p);
 
 	if (!studio_finite_f(vx) || !studio_finite_f(vy) || !studio_finite_f(vz))
 		return 0;
 	vx = PIN(vx, -200.0f, 200.0f);
 	vy = PIN(vy, -200.0f, 200.0f);
 	vz = PIN(vz, -200.0f, 200.0f);
-	if (u)
+	if (u && p && p->unit_index != NONE)
 	{
 		struct object_datum *target = (u->object.parent_object_index != NONE)
 			? object_try_and_get(u->object.parent_object_index) : NULL;
@@ -598,6 +619,8 @@ static int l_player_set_vel(lua_State *L)
 		target->object.translational_velocity.i = vx;
 		target->object.translational_velocity.j = vy;
 		target->object.translational_velocity.k = vz;
+		if (target == (struct object_datum *)u)
+			studio_detach_biped_for_impulse(p->unit_index, target, vx, vy, vz);
 	}
 	return 0;
 }
@@ -608,14 +631,15 @@ static int l_player_add_vel(lua_State *L)
 	real vx = (real)luaL_checknumber(L, 2);
 	real vy = (real)luaL_checknumber(L, 3);
 	real vz = (real)luaL_checknumber(L, 4);
-	struct unit_datum *u = studio_unit_for_slot(slot, NULL);
+	struct player_datum *p = NULL;
+	struct unit_datum *u = studio_unit_for_slot(slot, &p);
 
 	if (!studio_finite_f(vx) || !studio_finite_f(vy) || !studio_finite_f(vz))
 		return 0;
 	vx = PIN(vx, -100.0f, 100.0f);
 	vy = PIN(vy, -100.0f, 100.0f);
 	vz = PIN(vz, -100.0f, 100.0f);
-	if (u)
+	if (u && p && p->unit_index != NONE)
 	{
 		struct object_datum *target = (u->object.parent_object_index != NONE)
 			? object_try_and_get(u->object.parent_object_index) : NULL;
@@ -624,6 +648,8 @@ static int l_player_add_vel(lua_State *L)
 		target->object.translational_velocity.i = PIN(target->object.translational_velocity.i + vx, -200.0f, 200.0f);
 		target->object.translational_velocity.j = PIN(target->object.translational_velocity.j + vy, -200.0f, 200.0f);
 		target->object.translational_velocity.k = PIN(target->object.translational_velocity.k + vz, -200.0f, 200.0f);
+		if (target == (struct object_datum *)u)
+			studio_detach_biped_for_impulse(p->unit_index, target, vx, vy, vz);
 	}
 	return 0;
 }
@@ -713,9 +739,9 @@ static int l_player_set_speed(lua_State *L)
 {
 	short slot = studio_check_player_slot(L, 1);
 	real m = (real)luaL_checknumber(L, 2);
-	struct player_datum *p = distributed_player(slot);
-	if (p)
-		p->speed_multiplier = PIN(m, 0.0f, 5.0f);
+	if (!studio_finite_f(m))
+		return 0;
+	studio_host_set_player_speed(slot, PIN(m, 0.0f, 5.0f));
 	return 0;
 }
 
@@ -736,7 +762,7 @@ static int l_player_give_weapon(lua_State *L)
 {
 	short slot = studio_check_player_slot(L, 1);
 	char const *tag = luaL_checkstring(L, 2);
-	short clip = -1, reserve = -1, slot_pref = 2;
+	short clip = -1, reserve = -1, slot_pref = _unit_add_weapon_starting;
 	long p_idx = studio_host_player_by_slot(slot);
 
 	if (lua_istable(L, 3))
@@ -853,16 +879,17 @@ static int l_player_freeze(lua_State *L)
 {
 	short slot = studio_check_player_slot(L, 1);
 	boolean frz = lua_toboolean(L, 2) != 0;
+	boolean invincible = lua_isnoneornil(L, 3) ? TRUE : (lua_toboolean(L, 3) != 0);
 	real dm, mm;
 	int hs, av, ap, nt, old_f;
 	struct player_datum *p = NULL;
 	struct unit_datum *u = studio_unit_for_slot(slot, &p);
 
 	studio_host_get_player_trait(slot, &dm, &mm, &hs, &av, &ap, &nt, &old_f);
-	studio_host_set_player_trait(slot, dm, mm, hs, av, ap, nt, frz ? 1 : 0);
+	studio_host_set_player_trait(slot, dm, mm, hs, av, ap, nt, frz ? (invincible ? 2 : 1) : 0);
 	if (u && p && p->unit_index != NONE)
 	{
-		SET_FLAG(u->object.damage_flags, _object_cannot_take_damage_bit, frz);
+		SET_FLAG(u->object.damage_flags, _object_cannot_take_damage_bit, frz && invincible);
 		unit_scripting_suspended(p->unit_index, frz);
 	}
 	return 0;
@@ -885,9 +912,15 @@ static int l_player_enter_vehicle(lua_State *L)
 	short seat = (short)luaL_optinteger(L, 3, 0);
 	struct player_datum *p = NULL;
 	struct unit_datum *u = studio_unit_for_slot(slot, &p);
+	struct unit_datum *vunit = veh != NONE ? unit_try_and_get(veh) : NULL;
 	boolean ok = FALSE;
-	if (u && p && p->unit_index != NONE && veh != NONE)
-		ok = unit_enter_seat(p->unit_index, veh, seat);
+
+	if (u && p && p->unit_index != NONE && vunit && seat >= 0)
+	{
+		struct unit_definition const *vd = unit_definition_get(vunit->definition_index);
+		if (vd && seat < vd->unit.seats.count)
+			ok = unit_enter_seat(p->unit_index, veh, seat);
+	}
 	lua_pushboolean(L, ok);
 	return 1;
 }
