@@ -444,6 +444,9 @@ static void studio_fx_send_entity_message(long machine_index, byte sound_player,
 static void studio_fx_send_fx_message(long machine_index)
 {
 	struct distributed_studio_fx_message msg;
+	long targets[MAXIMUM_TRACKED_PLAYERS];
+	short target_count = 0;
+	short t;
 	short i;
 
 	if (game_connection() != _game_connection_network_server)
@@ -463,31 +466,40 @@ static void studio_fx_send_fx_message(long machine_index)
 	msg.world_sound_spatial = g_fx.world_sound_spatial;
 	msg.world_sound_tag = g_fx.world_sound_tag;
 	msg.world_sound_pos = g_fx.world_sound_pos;
+	csmemcpy(msg.navpoints, g_fx.navpoints, sizeof(msg.navpoints));
+	csmemcpy(msg.forge_props, g_fx.forge_props, sizeof(msg.forge_props));
+
+	if (machine_index != NONE)
 	{
+		targets[0] = machine_index;
+		target_count = 1;
+	}
+	else
+	{
+		target_count = distributed_client_machines(targets, MAXIMUM_TRACKED_PLAYERS);
+	}
+
+	/* Pack HUD slots per target client machine so 128-player lobbies never
+	   truncate slots >= STUDIO_FX_HUD_SLOTS while preserving Wire v44 layout. */
+	for (t = 0; t < target_count; t++)
+	{
+		long target_machine = targets[t];
 		int n = 0;
 		for (i = 0; i < STUDIO_FX_HUD_SLOTS; i++)
+		{
 			msg.hud_entries[i].slot = NO_PLAYER;
+			msg.hud_entries[i].text[0] = '\0';
+		}
 		for (i = 0; i < MAXIMUM_TRACKED_PLAYERS && n < STUDIO_FX_HUD_SLOTS; i++)
 		{
-			if (g_fx.hud_text[i][0])
+			if (g_fx.hud_text[i][0] && distributed_machine_has_player(target_machine, i))
 			{
 				msg.hud_entries[n].slot = (byte)i;
 				snprintf(msg.hud_entries[n].text, sizeof(msg.hud_entries[n].text), "%s", g_fx.hud_text[i]);
 				n++;
 			}
 		}
-	}
-	csmemcpy(msg.navpoints, g_fx.navpoints, sizeof(msg.navpoints));
-	csmemcpy(msg.forge_props, g_fx.forge_props, sizeof(msg.forge_props));
-
-	if (machine_index == NONE)
-	{
-		distributed_send(&msg, _distributed_message_studio_fx, 1, sizeof(msg),
-			_distributed_to_clients_reliably);
-	}
-	else
-	{
-		distributed_send_to_machine_reliably(machine_index, &msg, _distributed_message_studio_fx, 1,
+		distributed_send_to_machine_reliably(target_machine, &msg, _distributed_message_studio_fx, 1,
 			sizeof(msg));
 	}
 }

@@ -219,6 +219,7 @@ export function compileToml(project: GametypeProject): string {
   lines.push(`[studio]`);
   lines.push(`description = ${tomlQuote(project.meta.description || `${safeName} Lua Studio bundle`)}`);
   lines.push(`author = ${tomlQuote(project.meta.author || "OpenCE Studio")}`);
+  lines.push(`script_mode = ${tomlQuote(project.script.mode)}`);
   lines.push(`sapp_compat = ${project.script.sappCompat}`);
   if (relScript) {
     lines.push(`script_file = ${tomlQuote(relScript)}`);
@@ -297,6 +298,9 @@ export function normalizeProject(parsed: Partial<GametypeProject>): GametypeProj
             return found ? { ...d, enabled: found.enabled, params: { ...d.params, ...found.params } } : d;
           })
         : fallback.mutators,
+    abilities: parsed.abilities ?? fallback.abilities,
+    presetParamSpecs: parsed.presetParamSpecs ?? fallback.presetParamSpecs,
+    presetParams: { ...(fallback.presetParams || {}), ...(parsed.presetParams || {}) },
     script: { ...fallback.script, ...(parsed.script || {}) },
   });
 }
@@ -468,7 +472,8 @@ export function parseTomlToProject(tomlText: string): GametypeProject {
   if (sc.file !== undefined && !project.script.scriptFile) project.script.scriptFile = String(sc.file);
 
   if (inlineLua.trim()) {
-    project.script.mode = "custom";
+    const sm = typeof st.script_mode === "string" ? st.script_mode : "custom";
+    project.script.mode = sm === "hybrid" ? "hybrid" : "custom";
     project.script.customLua = inlineLua;
   }
 

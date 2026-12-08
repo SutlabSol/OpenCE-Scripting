@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { compileToml, decodeShareHash, encodeShareHash, parseTomlToProject } from "../src/core/compiler";
+import { LUA_API_REFERENCE, runLuaDryRun } from "../src/core/dryRun";
 import { lintProject, STUDIO_CAPS } from "../src/core/linter";
 import { compileEffectiveLua } from "../src/core/luaGenerator";
 import { parseMapBuffer } from "../src/core/mapInspector";
 import { MUTATOR_CATALOG } from "../src/core/mutators";
 import { cloneProject, createBlankProject, defaultRole, STARTER_PRESETS } from "../src/core/presets";
 import { translateSappLua } from "../src/core/sappTranslator";
+import { STOCK_MAP_SCHEMATICS } from "../src/core/stockMaps";
 import type { BaseGametype } from "../src/core/schema";
 
 const BLANK_BASES: BaseGametype[] = [
@@ -35,14 +37,22 @@ for (const base of BLANK_BASES) {
   assert.ok(diags.some((d) => d.code === "LUA_V44_OK"));
 }
 
-assert.equal(STARTER_PRESETS.length, 19, "Expected 19 Lua 5.4 Studio starter presets");
-assert.equal(MUTATOR_CATALOG.length, 12, "Expected 12 Tier-1 Mutator Bricks");
+assert.equal(STARTER_PRESETS.length, 47, "Expected 47 Lua 5.4 Studio starter presets");
+assert.equal(MUTATOR_CATALOG.length, 24, "Expected 24 Tier-1 Mutator Bricks");
+assert.equal(Object.keys(STOCK_MAP_SCHEMATICS).length, 8, "Expected 8 built-in stock map schematics");
+assert.ok(LUA_API_REFERENCE.length >= 30, "Expected searchable API cheatsheet entries");
 
 for (const preset of STARTER_PRESETS) {
   const toml = compileToml(preset);
   const diags = lintProject(preset, toml);
   const errs = diags.filter((d) => d.severity === "error");
   assert.equal(errs.length, 0, `Preset ${preset.meta.id} had errors: ${JSON.stringify(errs)}`);
+  const dry = runLuaDryRun(compileEffectiveLua(preset), preset);
+  assert.equal(dry.ok, true, `Preset ${preset.meta.id} failed dry-run: ${JSON.stringify(dry.traces.filter((t) => t.status === "error"))}`);
+  assert.ok(
+    !dry.traces.some((t) => t.phase === "128P Scale"),
+    `Preset ${preset.meta.id} triggered unbatched 128P Scale warning!`
+  );
   assert.ok(
     Buffer.byteLength(toml, "utf8") <= STUDIO_CAPS.maxBytes,
     `Preset ${preset.meta.id} exceeded 256 KiB`
@@ -343,8 +353,82 @@ assert.equal(parsedVanilla.universal.scoreToWin, 50);
     },
   ];
   assert.ok(compileEffectiveLua(nadeProj).includes("give_grenades(4, -1)"), "Expected frag intArg=4 in Lua");
+
+  // Hybrid mode safety check: Prop Hunt + Grapple Ability + Low Gravity + Mode Knob patch must NOT emit clobbering ROLES block
+  const hyb = cloneProject(STARTER_PRESETS.find((p) => p.meta.id === "prop_hunt")!);
+  hyb.presetParams.hide_seconds = 45;
+  hyb.mutators = hyb.mutators.map((m) => (m.id === "low_gravity" ? { ...m, enabled: true } : m));
+  hyb.abilities = [
+    {
+      id: "ab1",
+      name: "Blink",
+      enabled: true,
+      key: "zoom",
+      effect: "blink_teleport",
+      cooldown: 4.0,
+      cashCost: 0,
+      power: 1.0,
+      radius: 15,
+      hudText: "BLINK!",
+    },
+  ];
+  const hybLua = compileEffectiveLua(hyb);
+  assert.ok(hybLua.includes("hide_seconds = 45"), "Expected Mode Knob hide_seconds = 45 patched into CFG");
+  assert.ok(hybLua.includes("world.set_gravity("), "Expected Hybrid mode to stack low_gravity mutator");
+  assert.ok(hybLua.includes("if key == 'zoom'"), "Expected Hybrid mode to compile Ability binding");
+  assert.ok(!hybLua.includes("local DEFAULT_ROLE ="), "Hybrid mode must NOT emit default Role boilerplate when roles are uncustomized");
+  assert.equal(runLuaDryRun(hybLua, hyb).ok, true, "Hybrid Prop Hunt bundle should pass Dry-Run");
+
+  // Expanded Triggers (chips + new actions)
+  const chipProj = createBlankProject("team_slayer");
+  chipProj.triggers = [
+    {
+      id: "tc1",
+      name: "Headshot Flash + Scale",
+      enabled: true,
+      event: "on_damage_pre",
+      condition: "always",
+      conditions: [
+        { id: "c1", field: "is_headshot", op: "eq", value: "true" },
+        { id: "c2", field: "team", op: "eq", value: "red" },
+      ],
+      action: "set_scale",
+      arg1: "killer",
+      arg2: "1.4",
+      intArg: 0,
+    },
+  ];
+  const chipLua = compileEffectiveLua(chipProj);
+  assert.ok(chipLua.includes("studio.on('damage_pre'"), "Expected on_damage_pre hook");
+  assert.ok(chipLua.includes("ctx.headshot == true"), "Expected is_headshot chip predicate");
+  assert.ok(chipLua.includes(":set_scale(1.40)"), "Expected set_scale action");
+
+  // Dry-run negative controls: catch bots.is_bot(pl), numeric set_camera(1), and set_ammo(nil,...)
+  const brokenLua = `
+studio.on('player_spawn', function(pl)
+  if bots.is_bot(pl) then
+    pl:set_camera(1)
+    pl:set_ammo(nil, 200)
+  end
+end)`;
+  const badDry = runLuaDryRun(brokenLua, createBlankProject("slayer"));
+  assert.equal(badDry.ok, false, "Dry-run must catch bots.is_bot(pl), set_camera(1), and set_ammo(nil)");
+  assert.ok(badDry.errorCount >= 3, `Expected >= 3 errors in brokenLua dry-run, got ${badDry.errorCount}`);
+
+  // 128P Scale dry-run negative control: unbatched fast O(N^2) loop must warn
+  const slow128Lua = `
+timer.every(0.1, function()
+  for _, a in ipairs(world.players()) do
+    for _, b in ipairs(world.players()) do end
+  end
+end)`;
+  const slowDry = runLuaDryRun(slow128Lua, createBlankProject("slayer"));
+  assert.ok(
+    slowDry.traces.some((t) => t.phase === "128P Scale" && t.status === "warn"),
+    "Dry-run must warn on unbatched fast O(N^2) world.players() loop"
+  );
 }
 
 console.log(
-  `ALL CORE TESTS PASSED: ${BLANK_BASES.length} blank templates, ${STARTER_PRESETS.length} Lua presets, ${MUTATOR_CATALOG.length} Mutator Bricks, SAPP translator, vanilla TOML import, synthetic .map radar + scen extraction, triggers/juggernaut/script_file/server_rotation compliance checks, and Lua linter checks.`
+  `ALL CORE TESTS PASSED: ${BLANK_BASES.length} blank templates, ${STARTER_PRESETS.length} Lua presets, ${MUTATOR_CATALOG.length} Mutator Bricks, 8 Stock Map Schematics, Hybrid Stack + Mode Knobs, Keybind Abilities, Condition Chips, Dry-Run checks, SAPP translator, vanilla TOML import, and synthetic .map radar checks.`
 );

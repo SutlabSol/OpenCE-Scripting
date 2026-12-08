@@ -1,6 +1,6 @@
 {
   "name": "opence-gametype-creator",
-  "version": "0.6.1",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "description": "OpenCE Gametype Creator — Cross-platform Studio for OpenCE Multiplayer Gametypes.",

@@ -23,6 +23,10 @@ export type TeamVehiclesMode = "gametype" | "pc" | "custom";
 
 export type RoleAssignmentMode = "single" | "selectable_chat" | "script_auto";
 
+export type PresetCategory = "Massive 128" | "Party" | "Movement" | "Tactical" | "PvE / Bots" | "Classic";
+
+export type LobbyScale = "2-16" | "16-32" | "32-128";
+
 export interface GametypeMeta {
   id: string;
   name: string; // max 11 characters for Halo CE lobby/server browser
@@ -30,6 +34,62 @@ export interface GametypeMeta {
   version: string;
   description: string;
   tags: string[];
+  category?: PresetCategory;
+  playerCount?: string;
+  lobbyScale?: LobbyScale;
+}
+
+export interface PresetParamSpec {
+  key: string;
+  label: string;
+  type: "number" | "boolean" | "string" | "select";
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: string;
+  hint?: string;
+  options?: { value: string; label: string }[];
+}
+
+export type InputEdgeKey =
+  | "flashlight"
+  | "action"
+  | "crouch"
+  | "zoom"
+  | "reload"
+  | "jump"
+  | "melee"
+  | "grenade"
+  | "fire";
+
+export type AbilityEffectType =
+  | "grapple_hook"
+  | "blink_teleport"
+  | "nitro_dash"
+  | "ground_slam_aoe"
+  | "drop_forge_cover"
+  | "drop_decoy_prop"
+  | "heal_shield_pulse"
+  | "cloak_burst"
+  | "toggle_third_person"
+  | "prop_copy_aim"
+  | "prop_lock_toggle"
+  | "swap_aim_target"
+  | "portal_drop_a"
+  | "portal_drop_b"
+  | "active_reload_window";
+
+export interface AbilityBinding {
+  id: string;
+  name: string;
+  enabled: boolean;
+  key: InputEdgeKey;
+  effect: AbilityEffectType;
+  cooldown: number;
+  cashCost: number;
+  power: number;
+  radius: number;
+  hudText: string;
 }
 
 export interface UniversalSettings {
@@ -215,13 +275,18 @@ export type TriggerEvent =
   | "on_match_start"
   | "on_round_start"
   | "on_round_end"
+  | "on_player_join"
   | "on_player_spawn"
   | "on_player_kill"
   | "on_player_death"
+  | "on_kill_streak"
+  | "on_weapon_fire"
+  | "on_input_edge"
+  | "on_damage_pre"
+  | "on_lethal_damage"
   | "on_chat_command"
   | "on_zone_enter"
   | "on_zone_exit"
-  | "on_kill_streak"
   | "on_tick";
 
 export type TriggerActionType =
@@ -230,6 +295,21 @@ export type TriggerActionType =
   | "add_cash"
   | "add_score"
   | "chat_notice"
+  | "hud_text"
+  | "screen_flash"
+  | "set_timer"
+  | "set_scale"
+  | "set_speed"
+  | "set_gravity"
+  | "set_camera"
+  | "set_camo"
+  | "add_vel"
+  | "aoe_damage"
+  | "spawn_prop"
+  | "set_model"
+  | "clear_model"
+  | "freeze"
+  | "storage_add"
   | "give_weapon"
   | "give_equipment"
   | "teleport_anchor"
@@ -237,12 +317,38 @@ export type TriggerActionType =
   | "play_sound"
   | "end_round";
 
+export type TriggerConditionField =
+  | "streak"
+  | "cash"
+  | "team"
+  | "health"
+  | "shields"
+  | "is_melee"
+  | "is_headshot"
+  | "is_bot"
+  | "player_role"
+  | "killer_role"
+  | "victim_role"
+  | "zone"
+  | "key"
+  | "weapon";
+
+export type TriggerConditionOp = "eq" | "neq" | "gte" | "lte" | "contains";
+
+export interface TriggerConditionChip {
+  id: string;
+  field: TriggerConditionField;
+  op: TriggerConditionOp;
+  value: string;
+}
+
 export interface TriggerRule {
   id: string;
   name: string;
   enabled: boolean;
   event: TriggerEvent;
   condition: string;
+  conditions?: TriggerConditionChip[];
   action: TriggerActionType;
   arg1: string;
   arg2: string;
@@ -256,7 +362,7 @@ export interface MutatorBrickConfig {
 }
 
 export interface ScriptSettings {
-  mode: "generated" | "custom";
+  mode: "generated" | "hybrid" | "custom";
   customLua: string;
   sappCompat: boolean;
   scriptFile: string;
@@ -279,6 +385,9 @@ export interface GametypeProject {
   forgeProps: ForgePropPlacement[];
   triggers: TriggerRule[];
   mutators: MutatorBrickConfig[];
+  abilities: AbilityBinding[];
+  presetParamSpecs: PresetParamSpec[];
+  presetParams: Record<string, number | boolean | string>;
   script: ScriptSettings;
 }
 

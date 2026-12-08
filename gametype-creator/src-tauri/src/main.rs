@@ -61,9 +61,22 @@ struct InspectedMapTags {
 }
 
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct HttpResponsePayload {
     status: u16,
     body: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct InstalledGametypeEntry {
+    filename: String,
+    path: String,
+    size_bytes: u64,
+    modified_ms: u64,
+    name: String,
+    base: String,
+    has_script: bool,
 }
 
 #[cfg(target_os = "windows")]
@@ -600,6 +613,182 @@ fn decode_chunked(input: &str) -> String {
     out
 }
 
+#[tauri::command]
+fn window_minimize(window: tauri::Window) -> Result<(), String> {
+    window.minimize().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn window_toggle_maximize(window: tauri::Window) -> Result<bool, String> {
+    let was_max = window.is_maximized().map_err(|e| e.to_string())?;
+    if was_max {
+        window.unmaximize().map_err(|e| e.to_string())?;
+    } else {
+        window.maximize().map_err(|e| e.to_string())?;
+    }
+    window.is_maximized().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn window_is_maximized(window: tauri::Window) -> Result<bool, String> {
+    window.is_maximized().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn window_close(window: tauri::Window) -> Result<(), String> {
+    window.close().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn window_start_dragging(window: tauri::Window) -> Result<(), String> {
+    window.start_dragging().map_err(|e| e.to_string())
+}
+
+fn extract_toml_header_meta(content: &str) -> (String, String, bool) {
+    let mut name = String::new();
+    let mut base = String::from("slayer");
+    let mut has_script = false;
+    let mut in_root = true;
+
+    for raw in content.lines() {
+        let t = raw.trim();
+        if t.is_empty() || t.starts_with('#') {
+            continue;
+        }
+        if t.starts_with('[') {
+            in_root = false;
+            if t == "[script]" || t.starts_with("[script ") {
+                has_script = true;
+            }
+            continue;
+        }
+        if !in_root {
+            continue;
+        }
+        if let Some((k, v)) = t.split_once('=') {
+            let key = k.trim();
+            let val = v.trim().trim_matches('"').trim_matches('\'').to_string();
+            if key == "name" && name.is_empty() {
+                name = val;
+            } else if key == "base" {
+                base = val;
+            }
+        }
+    }
+    (name, base, has_script)
+}
+
+#[tauri::command]
+fn list_gametype_files(target_dir: Option<String>) -> Result<Vec<InstalledGametypeEntry>, String> {
+    let resolved_dir = target_dir
+        .filter(|d| !d.trim().is_empty())
+        .or_else(detect_opence_gametypes_dir)
+        .ok_or_else(|| "No gametypes/ folder configured or detected.".to_string())?;
+
+    let dir_path = Path::new(&resolved_dir);
+    if !dir_path.is_dir() {
+        return Ok(Vec::new());
+    }
+
+    let mut entries = Vec::new();
+    let read_dir = fs::read_dir(dir_path).map_err(|e| format!("Failed to read {}: {}", resolved_dir, e))?;
+    for item in read_dir.flatten() {
+        let path = item.path();
+        if !path.is_file() {
+            continue;
+        }
+        let is_toml = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("toml"))
+            .unwrap_or(false);
+        if !is_toml {
+            continue;
+        }
+        let filename = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
+        let meta = fs::metadata(&path).ok();
+        let size_bytes = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+        let modified_ms = meta
+            .as_ref()
+            .and_then(|m| m.modified().ok())
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+
+        let content = fs::read_to_string(&path).unwrap_or_default();
+        let (parsed_name, base, has_script) = extract_toml_header_meta(&content);
+        let name = if parsed_name.is_empty() {
+            filename.strip_suffix(".toml").unwrap_or(&filename).to_string()
+        } else {
+            parsed_name
+        };
+
+        entries.push(InstalledGametypeEntry {
+            filename,
+            path: path.to_string_lossy().to_string(),
+            size_bytes,
+            modified_ms,
+            name,
+            base,
+            has_script,
+        });
+    }
+
+    entries.sort_by(|a, b| a.filename.to_lowercase().cmp(&b.filename.to_lowercase()));
+    Ok(entries)
+}
+
+#[tauri::command]
+fn read_gametype_file_path(path: String) -> Result<OpenedGametypeFile, String> {
+    let p = Path::new(&path);
+    let is_toml = p
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.eq_ignore_ascii_case("toml"))
+        .unwrap_or(false);
+    if !is_toml {
+        return Err("Only .toml gametype files can be opened from the library.".into());
+    }
+    let content = fs::read_to_string(p).map_err(|e| format!("Failed to read {}: {}", p.display(), e))?;
+    let filename = p
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("gametype.toml")
+        .to_string();
+    Ok(OpenedGametypeFile { filename, content })
+}
+
+#[tauri::command]
+fn delete_gametype_file_path(path: String, target_dir: Option<String>) -> Result<(), String> {
+    let resolved_dir = target_dir
+        .filter(|d| !d.trim().is_empty())
+        .or_else(detect_opence_gametypes_dir)
+        .ok_or_else(|| "No gametypes/ folder configured or detected.".to_string())?;
+
+    let canon_dir = fs::canonicalize(Path::new(&resolved_dir))
+        .map_err(|e| format!("Invalid target directory: {}", e))?;
+    let canon_file = fs::canonicalize(Path::new(&path))
+        .map_err(|e| format!("File not found: {}", e))?;
+
+    if !canon_file.starts_with(&canon_dir) {
+        return Err("Refusing to delete file outside configured gametypes/ directory.".into());
+    }
+    let is_toml = canon_file
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.eq_ignore_ascii_case("toml"))
+        .unwrap_or(false);
+    if !is_toml {
+        return Err("Only .toml files can be deleted.".into());
+    }
+
+    fs::remove_file(&canon_file).map_err(|e| format!("Delete failed: {}", e))
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -611,6 +800,14 @@ fn main() {
             open_gametype_file,
             inspect_map_file,
             rcon_http_request,
+            window_minimize,
+            window_toggle_maximize,
+            window_is_maximized,
+            window_close,
+            window_start_dragging,
+            list_gametype_files,
+            read_gametype_file_path,
+            delete_gametype_file_path,
         ])
         .run(tauri::generate_context!())
         .expect("error while running OpenCE Gametype Creator");

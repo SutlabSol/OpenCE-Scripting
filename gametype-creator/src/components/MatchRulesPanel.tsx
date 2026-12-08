@@ -1,10 +1,12 @@
 import React from "react";
 import { baseToEngine, OPTIONS_LOADOUT_WEAPONS, VEHICLE_SETS, WEAPON_SETS } from "../core/catalog";
 import type { BaseGametype, GametypeProject } from "../core/schema";
+import { ModeKnobsPanel } from "./ModeKnobsPanel";
 
 interface Props {
   project: GametypeProject;
   onChange: (updater: (prev: GametypeProject) => GametypeProject) => void;
+  onNavigateTab?: (tab: "mutators" | "abilities" | "presets") => void;
 }
 
 const BASE_MODES: { value: BaseGametype; label: string }[] = [
@@ -22,7 +24,7 @@ const BASE_MODES: { value: BaseGametype; label: string }[] = [
   { value: "gun_game", label: "OpenCE Gun Game" },
 ];
 
-export const MatchRulesPanel: React.FC<Props> = ({ project, onChange }) => {
+export const MatchRulesPanel: React.FC<Props> = ({ project, onChange, onNavigateTab }) => {
   const engineKey = baseToEngine(project.base);
 
   const setMeta = (patch: Partial<GametypeProject["meta"]>) =>
@@ -39,11 +41,14 @@ export const MatchRulesPanel: React.FC<Props> = ({ project, onChange }) => {
 
   return (
     <div className="space-y-5">
+      {/* Hybrid Mode Knobs */}
+      <ModeKnobsPanel project={project} onChange={onChange} onNavigateTab={onNavigateTab} />
+
       {/* Identity & Base */}
-      <div className="bg-[#0e1624] border border-[#223452] rounded-xl p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#223452]">
+      <div className="haloce-scanline-box rounded-xl p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#2299ff]/40">
           <div>
-            <h2 className="text-sm font-bold text-white">Identity &amp; Base Multiplayer Engine</h2>
+            <h2 className="text-sm font-bold text-white uppercase tracking-wider">Identity &amp; Base Multiplayer Engine</h2>
             <p className="text-xs text-slate-400">
               Runs out-of-the-box on any stock Halo CE / PC / Xbox Multiplayer map (v44 Lua 5.4 Studio).
             </p>
@@ -124,8 +129,8 @@ export const MatchRulesPanel: React.FC<Props> = ({ project, onChange }) => {
       </div>
 
       {/* Universal & PC Options */}
-      <div className="bg-[#0e1624] border border-[#223452] rounded-xl p-4 space-y-3">
-            <h3 className="text-sm font-bold text-white border-b border-[#223452] pb-2">
+      <div className="haloce-scanline-box rounded-xl p-4 space-y-3">
+            <h3 className="text-sm font-bold text-white border-b border-[#2299ff]/40 pb-2 uppercase tracking-wider">
               Universal Rules &amp; OpenCE Options
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
@@ -293,8 +298,8 @@ export const MatchRulesPanel: React.FC<Props> = ({ project, onChange }) => {
           </div>
 
           {/* Engine-Specific Settings */}
-          <div className="bg-[#0e1624] border border-[#223452] rounded-xl p-4 space-y-3">
-            <h3 className="text-sm font-bold text-white border-b border-[#223452] pb-2">
+          <div className="haloce-scanline-box rounded-xl p-4 space-y-3">
+            <h3 className="text-sm font-bold text-white border-b border-[#2299ff]/40 pb-2 uppercase tracking-wider">
               {engineKey.toUpperCase()} Engine Settings
             </h3>
 
@@ -586,13 +591,13 @@ export const MatchRulesPanel: React.FC<Props> = ({ project, onChange }) => {
           </div>
 
           {/* Ammo, Clip & Cheat Mutators ([cheats]) */}
-          <div className="bg-[#0e1624] border border-[#223452] rounded-xl p-4 space-y-3">
-            <h3 className="text-sm font-bold text-white border-b border-[#223452] pb-2">
+          <div className="haloce-scanline-box rounded-xl p-4 space-y-3">
+            <h3 className="text-sm font-bold text-white border-b border-[#2299ff]/40 pb-2 uppercase tracking-wider">
               Ammo, Clip &amp; Match Mutators ([cheats])
             </h3>
             {project.script.mode === "custom" && (
               <p className="text-[11px] text-amber-300 bg-amber-950/40 border border-amber-500/30 rounded-lg px-2.5 py-1.5">
-                Note: Global cheat sliders below compile into Lua automatically in <strong>Generated</strong> mode (or add <code className="text-sky-300">studio.set_cheat(...)</code> in Custom Lua).
+                Note: Global cheat sliders below compile automatically in <strong>Hybrid</strong> or <strong>Visual</strong> mode (or add <code className="text-sky-300">studio.set_cheat(...)</code> in Custom Lua).
               </p>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -644,17 +649,17 @@ export const MatchRulesPanel: React.FC<Props> = ({ project, onChange }) => {
           </div>
 
           {/* Lua 5.4 Studio Engine Notice */}
-          <div className="bg-[#0e1624] border border-[#223452] rounded-xl p-4 space-y-2 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#223452]">
-              <h3 className="text-sm font-bold text-white">
-                Lua 5.4 Scripted Game Modes &amp; Stackable Mutator Architecture
+          <div className="haloce-card rounded-xl p-4 space-y-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#2299ff]/40">
+              <h3 className="text-sm font-bold text-white uppercase tracking-wider">
+                Lua 5.4 Scripted Game Modes &amp; Hybrid Stack Architecture
               </h3>
               <span className="px-2 py-0.5 rounded bg-sky-950/60 border border-sky-500/40 text-sky-300 font-mono">
                 [studio] + [script]
               </span>
             </div>
             <p className="text-slate-300 leading-relaxed">
-              Rounds, Prop Hunt, Gun Game, Infection, Search &amp; Destroy, Freeze Tag, VIP Escort, Boss Battle, and Zombie Waves now execute cleanly inside the sandboxed <code className="text-sky-300">Lua 5.4.9</code> runtime rather than hardcoded C mode flags. Mix powers visually in <strong className="text-white">Mutator Bricks</strong>, build roles/shops/forge props visually, or open <strong className="text-white">Script Studio</strong> &amp; the <strong className="text-white">19 Lua Presets</strong>.
+              With <strong>Hybrid Stack</strong> enabled, Mode Knobs, Cheat Mutators, Keybind Abilities, Forge Props, and all 24 Mutator Bricks stack directly onto any preset — alongside Visual Roles, Shop, Smart Zones, Triggers, and all <strong className="text-white">39 Starter Presets</strong>.
             </p>
           </div>
     </div>

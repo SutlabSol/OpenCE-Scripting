@@ -38,6 +38,9 @@ static boolean hardcore=TRUE;
 static boolean game_modes_hardcore(void){return hardcore;}
 static struct player_datum *player_try_and_get(long index){return index==1?&killer_player:NULL;}
 static struct unit_datum *unit_try_and_get(long index){return index==7?&killer_unit:NULL;}
+static short studio_gametype_options_slot(struct game_variant_options const *o){(void)o;return NONE;}
+static void studio_gametype_options_set_slot(struct game_variant_options *o, short s){(void)o;(void)s;}
+static void studio_gametype_player_killed(long killer, long victim, boolean ff){(void)killer;(void)victim;(void)ff;}
 #include "under_test.inc"
 
 static void wounded_killer(real body,real shield)

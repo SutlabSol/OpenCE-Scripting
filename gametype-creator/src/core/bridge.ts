@@ -14,6 +14,33 @@ export function isTauriDesktop(): boolean {
   return getTauriInvoke() !== null;
 }
 
+export async function windowMinimize(): Promise<void> {
+  const invoke = getTauriInvoke();
+  if (invoke) await invoke("window_minimize");
+}
+
+export async function windowToggleMaximize(): Promise<boolean> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return false;
+  return await invoke<boolean>("window_toggle_maximize");
+}
+
+export async function windowIsMaximized(): Promise<boolean> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return false;
+  return await invoke<boolean>("window_is_maximized");
+}
+
+export async function windowClose(): Promise<void> {
+  const invoke = getTauriInvoke();
+  if (invoke) await invoke("window_close");
+}
+
+export async function windowStartDragging(): Promise<void> {
+  const invoke = getTauriInvoke();
+  if (invoke) await invoke("window_start_dragging");
+}
+
 export async function getDesktopPlatformLabel(): Promise<string> {
   const invoke = getTauriInvoke();
   if (!invoke) return "Cross-Platform Web PWA";
@@ -68,6 +95,9 @@ export async function saveGametypeBundle(
     });
     return { savedPath };
   }
+
+  // Always mirror saved bundles to browser local library for quick PWA/Desktop switching
+  saveToBrowserLibrary(filename, content);
 
   // Browser / Android PWA fallback download
   const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
@@ -135,6 +165,138 @@ export async function inspectMapFile(): Promise<InspectedMapTags | null> {
 export interface HttpResponsePayload {
   status: number;
   body: string;
+}
+
+export interface InstalledGametypeEntry {
+  filename: string;
+  path: string;
+  sizeBytes: number;
+  modifiedMs: number;
+  name: string;
+  base: string;
+  hasScript: boolean;
+  source?: "disk" | "browser";
+}
+
+const BROWSER_LIBRARY_KEY = "opence_studio_library_v1";
+
+interface BrowserLibItem {
+  filename: string;
+  content: string;
+  updatedAt: number;
+}
+
+function readBrowserLibMap(): Record<string, BrowserLibItem> {
+  try {
+    const raw = window.localStorage.getItem(BROWSER_LIBRARY_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, BrowserLibItem>;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function extractMetaFromToml(filename: string, content: string): { name: string; base: string; hasScript: boolean } {
+  let name = "";
+  let base = "slayer";
+  let hasScript = false;
+  let inRoot = true;
+  for (const raw of content.split(/\r?\n/)) {
+    const t = raw.trim();
+    if (!t || t.startsWith("#")) continue;
+    if (t.startsWith("[")) {
+      inRoot = false;
+      if (t === "[script]") hasScript = true;
+      continue;
+    }
+    if (!inRoot) continue;
+    const eq = t.indexOf("=");
+    if (eq < 0) continue;
+    const k = t.slice(0, eq).trim();
+    const v = t.slice(eq + 1).trim().replace(/^["']|["']$/g, "");
+    if (k === "name" && !name) name = v;
+    if (k === "base") base = v;
+  }
+  return {
+    name: name || filename.replace(/\.toml$/i, ""),
+    base,
+    hasScript,
+  };
+}
+
+export function saveToBrowserLibrary(filename: string, content: string): void {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return;
+    const map = readBrowserLibMap();
+    map[filename] = { filename, content, updatedAt: Date.now() };
+    window.localStorage.setItem(BROWSER_LIBRARY_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota errors in restricted WebViews
+  }
+}
+
+export async function listInstalledGametypes(targetDir: string | null): Promise<InstalledGametypeEntry[]> {
+  const invoke = getTauriInvoke();
+  if (invoke) {
+    try {
+      const list = await invoke<InstalledGametypeEntry[]>("list_gametype_files", {
+        targetDir,
+      });
+      return list.map((e) => ({ ...e, source: "disk" as const }));
+    } catch {
+      return [];
+    }
+  }
+
+  const map = readBrowserLibMap();
+  return Object.values(map)
+    .map((item) => {
+      const meta = extractMetaFromToml(item.filename, item.content);
+      return {
+        filename: item.filename,
+        path: `browser://${item.filename}`,
+        sizeBytes: new TextEncoder().encode(item.content).length,
+        modifiedMs: item.updatedAt,
+        name: meta.name,
+        base: meta.base,
+        hasScript: meta.hasScript,
+        source: "browser" as const,
+      };
+    })
+    .sort((a, b) => a.filename.localeCompare(b.filename));
+}
+
+export async function readInstalledGametype(
+  entry: InstalledGametypeEntry
+): Promise<{ filename: string; content: string }> {
+  const invoke = getTauriInvoke();
+  if (invoke && entry.source !== "browser") {
+    return await invoke<{ filename: string; content: string }>("read_gametype_file_path", {
+      path: entry.path,
+    });
+  }
+  const map = readBrowserLibMap();
+  const found = map[entry.filename];
+  if (!found) throw new Error(`Entry ${entry.filename} not found in browser library.`);
+  return { filename: found.filename, content: found.content };
+}
+
+export async function deleteInstalledGametype(
+  entry: InstalledGametypeEntry,
+  targetDir: string | null
+): Promise<void> {
+  const invoke = getTauriInvoke();
+  if (invoke && entry.source !== "browser") {
+    await invoke("delete_gametype_file_path", {
+      path: entry.path,
+      targetDir,
+    });
+    return;
+  }
+  const map = readBrowserLibMap();
+  delete map[entry.filename];
+  window.localStorage.setItem(BROWSER_LIBRARY_KEY, JSON.stringify(map));
 }
 
 export async function rconHttpRequest(

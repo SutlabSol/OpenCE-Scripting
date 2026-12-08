@@ -61,19 +61,19 @@ export const RolesPanel: React.FC<Props> = ({ project, inspectedMap, onChange })
       {project.script.mode === "custom" && (
         <div className="bg-amber-950/40 border border-amber-500/40 rounded-xl px-4 py-2.5 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
           <span>
-            <strong>Script Studio is in Custom Lua Mode:</strong> Visual Role &amp; Loadout changes below only take effect in <strong>Generated</strong> mode (or after Ejecting again).
+            <strong>Script Studio is in Custom Lua Mode:</strong> Switch to <strong>Hybrid Stack</strong> or <strong>Visual Only</strong> so Role &amp; Loadout edits compile cleanly.
           </span>
           <button
             type="button"
-            onClick={() => onChange((p) => ({ ...p, script: { ...p.script, mode: "generated" } }))}
+            onClick={() => onChange((p) => ({ ...p, script: { ...p.script, mode: "hybrid" } }))}
             className="px-2.5 py-1 rounded bg-amber-600 text-white font-semibold hover:bg-amber-500 shrink-0"
           >
-            Switch to Generated Mode
+            Enable Hybrid Stack
           </button>
         </div>
       )}
       {/* Assignment Mode & Strip Header */}
-      <div className="bg-[#0e1624] border border-[#223452] rounded-xl p-4 space-y-3">
+      <div className="haloce-scanline-box rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-white">
@@ -157,7 +157,7 @@ export const RolesPanel: React.FC<Props> = ({ project, inspectedMap, onChange })
 
       {/* Active Role Editor */}
       {activeRole && (
-        <div className="bg-[#0e1624] border border-[#223452] rounded-xl p-4 space-y-4">
+        <div className="haloce-card rounded-xl p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#223452]">
             <div className="flex items-center gap-2">
               <span

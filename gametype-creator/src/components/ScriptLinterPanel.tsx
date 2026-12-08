@@ -17,7 +17,8 @@ export const ScriptLinterPanel: React.FC<Props> = ({
   const byteSize = new TextEncoder().encode(compiledToml).length;
 
   const meters = [
-    { label: "Mutators", cur: project.mutators.filter((m) => m.enabled).length, max: 12 },
+    { label: "Mutators", cur: project.mutators.filter((m) => m.enabled).length, max: STUDIO_CAPS.mutators },
+    { label: "Abilities", cur: project.abilities.filter((a) => a.enabled).length, max: STUDIO_CAPS.abilities },
     { label: "Roles", cur: project.roles.length, max: STUDIO_CAPS.roles },
     { label: "Shop Items", cur: project.shop.length, max: STUDIO_CAPS.shop },
     { label: "Tag Remaps", cur: project.remaps.length, max: STUDIO_CAPS.remaps },
@@ -29,7 +30,7 @@ export const ScriptLinterPanel: React.FC<Props> = ({
 
   return (
     <div className="space-y-4">
-      <div className="bg-[#0e1624] border border-[#223452] rounded-xl p-4 space-y-3 text-xs">
+      <div className="haloce-scanline-box rounded-xl p-4 space-y-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#223452]">
           <div>
             <h2 className="text-sm font-bold text-white flex items-center gap-2">
@@ -37,7 +38,7 @@ export const ScriptLinterPanel: React.FC<Props> = ({
               Lua 5.4 Studio Runtime Capacity &amp; Wire Compliance
             </h2>
             <p className="text-slate-400">
-              Compiled bundles execute in the sandboxed <code className="text-sky-300">Lua 5.4.9</code> VM inside <code className="text-sky-300">studio_lua.c</code> (4 MiB cap, 150k-instruction watchdog) over additive <code className="text-sky-300">Msg 108/109</code>.
+              Compiled bundles execute in the sandboxed <code className="text-sky-300">Lua 5.4.9</code> VM inside <code className="text-sky-300">studio_lua.c</code> (8 MiB cap, 400k-instruction watchdog, 128P HUD sync) over additive <code className="text-sky-300">Msg 108/109</code>.
             </p>
           </div>
           <span className="px-2.5 py-1 rounded bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 font-semibold">
@@ -70,7 +71,7 @@ export const ScriptLinterPanel: React.FC<Props> = ({
       </div>
 
       {/* Linter Diagnostics */}
-      <div className="bg-[#0e1624] border border-[#223452] rounded-xl p-4 space-y-2.5">
+      <div className="haloce-card rounded-xl p-4 space-y-2.5">
         <h3 className="text-sm font-bold text-white border-b border-[#223452] pb-2">
           Pre-Export Validator &amp; Diagnostics ({diagnostics.length})
         </h3>

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Box, Compass, Eye, Plus, Trash2 } from "lucide-react";
+import { Box, Compass, Copy, Eye, FlipHorizontal2, Plus, Trash2 } from "lucide-react";
 import {
   STOCK_EQUIPMENT,
   STOCK_MP_MAPS,
@@ -8,6 +8,7 @@ import {
   ZONE_ANCHOR_OPTIONS,
 } from "../core/catalog";
 import { propHuntEligibleScenery } from "../core/linter";
+import { STOCK_MAP_SCHEMATICS } from "../core/stockMaps";
 import type {
   ForgePropPlacement,
   GametypeProject,
@@ -33,12 +34,16 @@ export const RemapsZonesPanel: React.FC<Props> = ({
 }) => {
   const [selectedZoneId, setSelectedZoneId] = useState<string>(project.zones[0]?.id ?? "");
   const [selectedForgeId, setSelectedForgeId] = useState<string>(project.forgeProps[0]?.id ?? "");
-  const [radarMode, setRadarMode] = useState<"zone" | "forge">("zone");
+  const [radarMode, setRadarMode] = useState<"zone" | "forge">("forge");
+  const [schematicSlug, setSchematicSlug] = useState<string>("bloodgulch");
+  const [snapToGrid, setSnapToGrid] = useState<boolean>(true);
   const [previewWhitelist, setPreviewWhitelist] = useState("");
   const [previewBlacklist, setPreviewBlacklist] = useState("");
   const activeZone = project.zones.find((z) => z.id === selectedZoneId) ?? project.zones[0] ?? null;
   const activeForge =
     project.forgeProps.find((f) => f.id === selectedForgeId) ?? project.forgeProps[0] ?? null;
+  const effectiveRadarMap = inspectedMap ?? STOCK_MAP_SCHEMATICS[schematicSlug] ?? null;
+  const activeOutlinePath = !inspectedMap ? STOCK_MAP_SCHEMATICS[schematicSlug]?.outlineSvgPath : undefined;
 
   const choicesForCategory = (cat: MapRemapRule["category"]) => {
     if (cat === "vehicle") {
@@ -131,6 +136,45 @@ export const RemapsZonesPanel: React.FC<Props> = ({
     }));
   };
 
+  const duplicateForgeProp = (fp: ForgePropPlacement) => {
+    if (project.forgeProps.length >= 24) return;
+    const next: ForgePropPlacement = {
+      ...fp,
+      id: `prop_${Date.now()}_dup`,
+      label: `${fp.label} Copy`,
+      x: Number((fp.x + 2).toFixed(2)),
+    };
+    onChange((p) => ({ ...p, forgeProps: [...p.forgeProps, next] }));
+    setSelectedForgeId(next.id);
+  };
+
+  const mirrorForgeSymmetry = (fp: ForgePropPlacement) => {
+    if (project.forgeProps.length >= 24) return;
+    let cx = 0;
+    let cy = 0;
+    if (effectiveRadarMap && effectiveRadarMap.spawns.length > 0) {
+      for (const sp of effectiveRadarMap.spawns) {
+        cx += sp.x;
+        cy += sp.y;
+      }
+      cx /= effectiveRadarMap.spawns.length;
+      cy /= effectiveRadarMap.spawns.length;
+    }
+    const nextAnchor: ZoneAnchor =
+      fp.anchor === "red_base" ? "blue_base" : fp.anchor === "blue_base" ? "red_base" : fp.anchor;
+    const next: ForgePropPlacement = {
+      ...fp,
+      id: `prop_${Date.now()}_sym`,
+      label: `${fp.label} (Sym)`,
+      anchor: nextAnchor,
+      x: fp.anchor === "coords" ? Number((2 * cx - fp.x).toFixed(2)) : Number((-fp.x).toFixed(2)),
+      y: fp.anchor === "coords" ? Number((2 * cy - fp.y).toFixed(2)) : Number((-fp.y).toFixed(2)),
+      yaw: (fp.yaw + 180) % 360,
+    };
+    onChange((p) => ({ ...p, forgeProps: [...p.forgeProps, next] }));
+    setSelectedForgeId(next.id);
+  };
+
   const mapOptions = useMemo(() => {
     if (!inspectedMap?.mapName) return STOCK_MP_MAPS;
     const exists = STOCK_MP_MAPS.some((m) => m.id === inspectedMap.mapName);
@@ -139,12 +183,12 @@ export const RemapsZonesPanel: React.FC<Props> = ({
       : [{ id: inspectedMap.mapName, label: `[Loaded] ${inspectedMap.mapName}` }, ...STOCK_MP_MAPS];
   }, [inspectedMap]);
 
-  // Compute 2D top-down bounds for SVG Radar
+  // Compute 2D top-down bounds for SVG Radar (works from .map OR built-in stock schematic!)
   const radarBounds = useMemo(() => {
-    if (!inspectedMap) return null;
+    if (!effectiveRadarMap) return null;
     const pts = [
-      ...inspectedMap.spawns.map((s) => ({ x: s.x, y: s.y })),
-      ...inspectedMap.flags.map((f) => ({ x: f.x, y: f.y })),
+      ...effectiveRadarMap.spawns.map((s) => ({ x: s.x, y: s.y })),
+      ...effectiveRadarMap.flags.map((f) => ({ x: f.x, y: f.y })),
     ];
     if (pts.length === 0) return null;
     let minX = Infinity;
@@ -159,15 +203,15 @@ export const RemapsZonesPanel: React.FC<Props> = ({
     }
     const spanX = Math.max(16, maxX - minX);
     const spanY = Math.max(16, maxY - minY);
-    const padX = spanX * 0.12;
-    const padY = spanY * 0.12;
+    const padX = spanX * 0.14;
+    const padY = spanY * 0.14;
     return {
       minX: minX - padX,
       maxX: maxX + padX,
       minY: minY - padY,
       maxY: maxY + padY,
     };
-  }, [inspectedMap]);
+  }, [effectiveRadarMap]);
 
   const svgWidth = 520;
   const svgHeight = 290;
@@ -183,16 +227,20 @@ export const RemapsZonesPanel: React.FC<Props> = ({
   };
 
   const handleRadarClick = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (!inspectedMap || !radarBounds) return;
+    if (!effectiveRadarMap || !radarBounds) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-    const wx = radarBounds.minX + nx * (radarBounds.maxX - radarBounds.minX);
-    const wy = radarBounds.minY + (1 - ny) * (radarBounds.maxY - radarBounds.minY);
+    let wx = radarBounds.minX + nx * (radarBounds.maxX - radarBounds.minX);
+    let wy = radarBounds.minY + (1 - ny) * (radarBounds.maxY - radarBounds.minY);
+    if (snapToGrid) {
+      wx = Math.round(wx * 2) / 2;
+      wy = Math.round(wy * 2) / 2;
+    }
 
     let bestZ = radarMode === "forge" ? (activeForge?.z ?? 0) : (activeZone?.z ?? 0);
     let bestDist = Infinity;
-    for (const pt of [...inspectedMap.spawns, ...inspectedMap.flags]) {
+    for (const pt of [...effectiveRadarMap.spawns, ...effectiveRadarMap.flags]) {
       const d = (pt.x - wx) ** 2 + (pt.y - wy) ** 2;
       if (d < bestDist) {
         bestDist = d;
@@ -213,7 +261,7 @@ export const RemapsZonesPanel: React.FC<Props> = ({
         const next: ForgePropPlacement = {
           id: `prop_${Date.now()}_${idx}`,
           label: `Forge Prop #${idx}`,
-          tag: inspectedMap.scenery[0]?.tagPath ?? "scenery\\c_storage\\c_storage",
+          tag: effectiveRadarMap.scenery[0]?.tagPath ?? "scenery\\c_storage\\c_storage",
           anchor: "coords",
           x: Number(wx.toFixed(2)),
           y: Number(wy.toFixed(2)),
@@ -230,7 +278,7 @@ export const RemapsZonesPanel: React.FC<Props> = ({
     if (!activeZone) return;
     updateZone(activeZone.id, {
       anchor: "coords",
-      map: inspectedMap.mapName,
+      map: effectiveRadarMap.mapName,
       x: Number(wx.toFixed(2)),
       y: Number(wy.toFixed(2)),
       z: Number(bestZ.toFixed(2)),
@@ -242,19 +290,19 @@ export const RemapsZonesPanel: React.FC<Props> = ({
       {project.script.mode === "custom" && (
         <div className="bg-amber-950/40 border border-amber-500/40 rounded-xl px-4 py-2.5 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
           <span>
-            <strong>Script Studio is in Custom Lua Mode:</strong> Visual Remaps, Forge Props &amp; Zones below only take effect in <strong>Generated</strong> mode (or after Ejecting again).
+            <strong>Script Studio is in Custom Lua Mode:</strong> Switch to <strong>Hybrid Stack</strong> or <strong>Visual Only</strong> so Remaps, Forge Props &amp; Zones compile cleanly.
           </span>
           <button
             type="button"
-            onClick={() => onChange((p) => ({ ...p, script: { ...p.script, mode: "generated" } }))}
+            onClick={() => onChange((p) => ({ ...p, script: { ...p.script, mode: "hybrid" } }))}
             className="px-2.5 py-1 rounded bg-amber-600 text-white font-semibold hover:bg-amber-500 shrink-0"
           >
-            Switch to Generated Mode
+            Enable Hybrid Stack
           </button>
         </div>
       )}
       {/* Map Tag Remaps */}
-      <div className="bg-[#0e1624] border border-[#223452] rounded-xl p-4 space-y-3">
+      <div className="haloce-scanline-box rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#223452]">
           <div>
             <h2 className="text-sm font-bold text-white">Runtime Weapon, Vehicle &amp; Pickup Remaps</h2>
@@ -336,29 +384,42 @@ export const RemapsZonesPanel: React.FC<Props> = ({
       </div>
 
       {/* Smart Zones + 2D Map Radar */}
-      <div className="bg-[#0e1624] border border-[#223452] rounded-xl p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#223452]">
+      <div className="haloce-scanline-box rounded-xl p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#2299ff]/40">
           <div>
-            <h2 className="text-sm font-bold text-white">Smart Spatial Zones &amp; 2D .map Radar Picker</h2>
-            <p className="text-xs text-slate-400">
-              Use Smart Anchors (<code className="text-sky-300">red_base</code>, <code className="text-sky-300">blue_base</code>, <code className="text-sky-300">hill_1</code>) to work on any map, or open a <code className="text-sky-300">.map</code> to click exact coordinates.
+            <h2 className="text-sm font-bold text-white uppercase tracking-wider">Smart Spatial Zones &amp; 2D Tactical Radar</h2>
+            <p className="text-xs text-slate-300">
+              Built-in schematic radar works out-of-the-box for 8 stock maps — or load any custom <code className="text-sky-300">.map</code> file.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {!inspectedMap && (
+              <select
+                value={schematicSlug}
+                onChange={(e) => setSchematicSlug(e.target.value)}
+                className="bg-[#031024] border border-[#2299ff] rounded-lg px-2.5 py-1.5 text-xs text-sky-300 font-semibold"
+              >
+                {Object.values(STOCK_MAP_SCHEMATICS).map((m) => (
+                  <option key={m.mapName} value={m.mapName}>
+                    Schematic: {m.displayName}
+                  </option>
+                ))}
+              </select>
+            )}
             {onInspectMap && (
               <button
                 type="button"
                 onClick={onInspectMap}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#151f32] border border-[#223452] text-sky-300 hover:border-[#2896FF]"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#04152e] border border-[#2299ff]/70 text-sky-300 hover:border-white"
               >
                 <Compass className="w-3.5 h-3.5" />
-                Load .map Radar
+                Load .map File
               </button>
             )}
             <button
               type="button"
               onClick={addZone}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2896FF] text-white hover:bg-[#1e7ee0]"
+              className="haloce-pill-focused px-3 py-1 text-xs font-extrabold inline-flex items-center gap-1"
             >
               <Plus className="w-3.5 h-3.5" />
               Add Zone
@@ -366,20 +427,29 @@ export const RemapsZonesPanel: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* 2D Top-Down .map Radar */}
-        {inspectedMap && radarBounds ? (
-          <div className="bg-[#090e17] border border-[#223452] rounded-xl p-3 space-y-2 text-xs">
+        {/* 2D Top-Down Tactical Radar */}
+        {effectiveRadarMap && radarBounds ? (
+          <div className="bg-[#030b18] border border-[#2299ff]/60 rounded-xl p-3 space-y-2 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-white">
-                2D Scenario Radar: <code className="text-sky-300">{inspectedMap.mapName}</code> ({inspectedMap.spawns.length} spawns, {inspectedMap.flags.length} flags)
+                2D Scenario Radar: <code className="text-sky-300">{effectiveRadarMap.mapName}</code> ({effectiveRadarMap.engineLabel})
               </span>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-lg border border-[#223452] overflow-hidden">
+                <label className="inline-flex items-center gap-1 text-[11px] text-sky-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={snapToGrid}
+                    onChange={(e) => setSnapToGrid(e.target.checked)}
+                    className="accent-[#2299ff]"
+                  />
+                  <span>Snap 0.5u</span>
+                </label>
+                <div className="inline-flex rounded-lg border border-[#2299ff]/60 overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setRadarMode("zone")}
                     className={`px-2.5 py-1 text-[11px] font-semibold ${
-                      radarMode === "zone" ? "bg-[#2896FF] text-white" : "bg-[#0e1624] text-slate-400"
+                      radarMode === "zone" ? "bg-[#2299ff] text-white" : "bg-[#041229] text-slate-300"
                     }`}
                   >
                     Place Zone
@@ -388,7 +458,7 @@ export const RemapsZonesPanel: React.FC<Props> = ({
                     type="button"
                     onClick={() => setRadarMode("forge")}
                     className={`px-2.5 py-1 text-[11px] font-semibold ${
-                      radarMode === "forge" ? "bg-emerald-600 text-white" : "bg-[#0e1624] text-slate-400"
+                      radarMode === "forge" ? "bg-emerald-600 text-white" : "bg-[#041229] text-slate-300"
                     }`}
                   >
                     Place Forge Prop
@@ -397,34 +467,37 @@ export const RemapsZonesPanel: React.FC<Props> = ({
                 <span className="text-slate-400">
                   {radarMode === "forge"
                     ? activeForge
-                      ? `Click map to place "${activeForge.label}"`
+                      ? `Click map to move "${activeForge.label}"`
                       : "Click map to drop new Forge Prop"
                     : activeZone
                     ? `Click map to place "${activeZone.name}" (${activeZone.radius}u)`
-                    : "Add a zone above to place on map"}
+                    : "Add a zone to place on radar"}
                 </span>
               </div>
             </div>
             <svg
               viewBox={`0 0 ${svgWidth} ${svgHeight}`}
               onClick={handleRadarClick}
-              className="w-full h-56 bg-[#05080f] border border-[#1b2b45] rounded-lg cursor-crosshair select-none"
+              className="w-full h-56 bg-[#020813] border border-[#2299ff]/50 rounded-lg cursor-crosshair select-none"
             >
               {/* Grid lines */}
               {[0.25, 0.5, 0.75].map((f) => (
                 <React.Fragment key={f}>
-                  <line x1={svgWidth * f} y1={0} x2={svgWidth * f} y2={svgHeight} stroke="#162238" strokeWidth="1" />
-                  <line x1={0} y1={svgHeight * f} x2={svgWidth} y2={svgHeight * f} stroke="#162238" strokeWidth="1" />
+                  <line x1={svgWidth * f} y1={0} x2={svgWidth * f} y2={svgHeight} stroke="#0f294d" strokeWidth="1" />
+                  <line x1={0} y1={svgHeight * f} x2={svgWidth} y2={svgHeight * f} stroke="#0f294d" strokeWidth="1" />
                 </React.Fragment>
               ))}
+              {activeOutlinePath && (
+                <path d={activeOutlinePath} fill="rgba(34,153,255,0.06)" stroke="#2299ff" strokeOpacity="0.45" strokeWidth="1.8" strokeDasharray="5 4" />
+              )}
               {/* Spawns */}
-              {inspectedMap.spawns.map((s, idx) => {
+              {effectiveRadarMap.spawns.map((s, idx) => {
                 const { sx, sy } = worldToSvg(s.x, s.y);
-                const color = s.teamIndex === 0 ? "#ef4444" : s.teamIndex === 1 ? "#3b82f6" : "#64748b";
-                return <circle key={`sp_${idx}`} cx={sx} cy={sy} r={3} fill={color} opacity={0.75} />;
+                const color = s.teamIndex === 0 ? "#ef4444" : s.teamIndex === 1 ? "#3b82f6" : "#94a3b8";
+                return <circle key={`sp_${idx}`} cx={sx} cy={sy} r={3.5} fill={color} opacity={0.85} />;
               })}
               {/* Flags & Hills */}
-              {inspectedMap.flags.map((fl, idx) => {
+              {effectiveRadarMap.flags.map((fl, idx) => {
                 const { sx, sy } = worldToSvg(fl.x, fl.y);
                 const color =
                   fl.flagType === 8
@@ -436,7 +509,7 @@ export const RemapsZonesPanel: React.FC<Props> = ({
                     : "#a855f7";
                 return (
                   <g key={`fl_${idx}`}>
-                    <rect x={sx - 4} y={sy - 4} width={8} height={8} transform={`rotate(45 ${sx} ${sy})`} fill={color} />
+                    <rect x={sx - 4.5} y={sy - 4.5} width={9} height={9} transform={`rotate(45 ${sx} ${sy})`} fill={color} />
                     <title>{`${fl.label} (${fl.x.toFixed(1)}, ${fl.y.toFixed(1)}, ${fl.z.toFixed(1)})`}</title>
                   </g>
                 );
@@ -691,7 +764,7 @@ export const RemapsZonesPanel: React.FC<Props> = ({
       </div>
 
       {/* Stock-Map Forge Props (world.spawn_prop, max 24) */}
-      <div className="bg-[#0e1624] border border-[#223452] rounded-xl p-4 space-y-3 text-xs">
+      <div className="haloce-scanline-box rounded-xl p-4 space-y-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#223452]">
           <div>
             <h2 className="text-sm font-bold text-white flex items-center gap-2">
@@ -757,19 +830,45 @@ export const RemapsZonesPanel: React.FC<Props> = ({
                         </option>
                       ))}
                     </select>
-                    <button
-                      type="button"
-                      onClick={(ev) => {
-                        ev.stopPropagation();
-                        onChange((p) => ({
-                          ...p,
-                          forgeProps: p.forgeProps.filter((x) => x.id !== fp.id),
-                        }));
-                      }}
-                      className="sm:col-span-1 inline-flex justify-center p-1.5 rounded text-rose-400 hover:bg-rose-950/60"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="sm:col-span-1 flex items-center justify-end gap-1">
+                      <button
+                        type="button"
+                        disabled={project.forgeProps.length >= 24}
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          mirrorForgeSymmetry(fp);
+                        }}
+                        title="Mirror Red <-> Blue Symmetry"
+                        className="p-1.5 rounded text-sky-300 hover:bg-sky-950/60 disabled:opacity-40"
+                      >
+                        <FlipHorizontal2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={project.forgeProps.length >= 24}
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          duplicateForgeProp(fp);
+                        }}
+                        title="Duplicate Forge Prop"
+                        className="p-1.5 rounded text-emerald-300 hover:bg-emerald-950/60 disabled:opacity-40"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          onChange((p) => ({
+                            ...p,
+                            forgeProps: p.forgeProps.filter((x) => x.id !== fp.id),
+                          }));
+                        }}
+                        className="p-1.5 rounded text-rose-400 hover:bg-rose-950/60"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                     <label className="space-y-0.5">

@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { Layers, RotateCcw, Sparkles, Zap } from "lucide-react";
-import { MUTATOR_CATALOG, createDefaultMutators } from "../core/mutators";
+import { MUTATOR_CATALOG, MUTATOR_COMBO_PACKS, createDefaultMutators } from "../core/mutators";
 import type { GametypeProject, MutatorBrickConfig } from "../core/schema";
 
 interface Props {
@@ -80,32 +80,63 @@ export const MutatorsPanel: React.FC<Props> = ({ project, onChange }) => {
     }));
   };
 
+  const applyComboPack = (brickIds: string[]) => {
+    onChange((p) => {
+      const baseList = createDefaultMutators().map((d) => {
+        const cur = p.mutators.find((m) => m.id === d.id);
+        return cur ? { ...d, enabled: cur.enabled, params: { ...d.params, ...cur.params } } : d;
+      });
+      return {
+        ...p,
+        mutators: baseList.map((m) => (brickIds.includes(m.id) ? { ...m, enabled: true } : m)),
+      };
+    });
+  };
+
   return (
     <div className="space-y-4">
-      <div className="bg-[#0e1624] border border-[#223452] rounded-xl p-4 space-y-3 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#223452]">
+      <div className="haloce-scanline-box rounded-xl p-4 space-y-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#2299ff]/40">
           <div>
-            <h2 className="text-sm font-bold text-white flex items-center gap-2">
-              <Layers className="w-4 h-4 text-sky-400" />
-              Tier 1: Stackable Zero-Code Mutator Bricks
+            <h2 className="text-sm font-bold text-white flex items-center gap-2 uppercase tracking-wider">
+              <Layers className="w-4 h-4 text-[#36afff]" />
+              Tier 1: Stackable Mutator Bricks (24 Mechanics)
             </h2>
-            <p className="text-slate-400">
-              Toggle and stack gameplay mechanics visually — automatically compiled into sandboxed <code className="text-sky-300">Lua 5.4</code> alongside your Roles, Shop, Zones, Forge Props, and Triggers.
+            <p className="text-slate-300">
+              Toggle and stack gameplay mechanics visually — stacks cleanly in both <strong>Visual</strong> and <strong>Hybrid</strong> preset modes.
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-1 rounded-lg bg-sky-950/60 border border-sky-500/40 text-sky-300 font-semibold">
+            <span className="px-2.5 py-1 rounded-lg bg-[#031226] border border-[#2299ff]/60 text-sky-300 font-semibold">
               {activeCount} / {MUTATOR_CATALOG.length} Active
             </span>
             <button
               type="button"
               onClick={resetAllBricks}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#151f32] border border-[#223452] text-slate-300 hover:border-rose-500/50 hover:text-rose-200"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#04152e] border border-[#2299ff]/50 text-slate-300 hover:border-rose-500/50 hover:text-rose-200"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reset All
             </button>
           </div>
+        </div>
+
+        {/* One-Click Combo Packs */}
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#7cc0ff]">
+            Combo Packs:
+          </span>
+          {MUTATOR_COMBO_PACKS.map((pk) => (
+            <button
+              key={pk.id}
+              type="button"
+              onClick={() => applyComboPack(pk.brickIds)}
+              title={pk.description}
+              className="px-2.5 py-1 rounded bg-[#04152e] border border-[#2299ff]/60 text-sky-200 hover:border-white hover:bg-[#113d77] font-semibold"
+            >
+              + {pk.label}
+            </button>
+          ))}
         </div>
 
         <div className="flex flex-wrap gap-1.5">
@@ -114,10 +145,8 @@ export const MutatorsPanel: React.FC<Props> = ({ project, onChange }) => {
               key={c.id}
               type="button"
               onClick={() => setCategory(c.id)}
-              className={`px-3 py-1 rounded-lg font-medium border transition-colors ${
-                category === c.id
-                  ? "bg-[#2896FF] border-[#2896FF] text-white"
-                  : "bg-[#090e17] border-[#223452] text-slate-300 hover:border-[#2896FF]/60"
+              className={`px-3 py-1 rounded-lg font-bold border transition-colors ${
+                category === c.id ? "haloce-tab-active" : "haloce-tab"
               }`}
             >
               {c.label}
@@ -128,8 +157,15 @@ export const MutatorsPanel: React.FC<Props> = ({ project, onChange }) => {
         {project.script.mode === "custom" && (
           <div className="bg-amber-950/40 border border-amber-500/40 rounded-lg px-3 py-2 text-amber-200 flex items-center justify-between gap-2">
             <span>
-              Script Studio is currently in <strong>Custom Lua</strong> mode — changes to Mutator Bricks will appear when you regenerate or switch back to <strong>Generated</strong> mode.
+              Script Studio is in <strong>Custom Lua</strong> mode — switch to <strong>Hybrid Stack</strong> or <strong>Visual</strong> so Mutator Bricks stack automatically.
             </span>
+            <button
+              type="button"
+              onClick={() => onChange((p) => ({ ...p, script: { ...p.script, mode: "hybrid" } }))}
+              className="px-2.5 py-1 rounded bg-amber-600 text-white font-semibold shrink-0"
+            >
+              Enable Hybrid Stack
+            </button>
           </div>
         )}
       </div>
@@ -146,8 +182,8 @@ export const MutatorsPanel: React.FC<Props> = ({ project, onChange }) => {
               key={def.id}
               className={`rounded-xl border p-4 space-y-3 transition-colors ${
                 state.enabled
-                  ? "bg-[#0f1d32] border-[#2896FF]"
-                  : "bg-[#0e1624] border-[#223452]"
+                  ? "haloce-row-active"
+                  : "haloce-card"
               }`}
             >
               <div className="flex items-start justify-between gap-3">

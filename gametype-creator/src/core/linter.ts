@@ -10,6 +10,8 @@ export const STUDIO_CAPS = {
   forgeProps: 24,
   navpoints: 8,
   triggers: 24,
+  abilities: 12,
+  mutators: 24,
   maxBytes: 262144,
   warnBytes: 131072,
 };
@@ -214,6 +216,14 @@ export function lintProject(
       code: "TOO_MANY_ZONES",
       message: `${project.zones.length} zones exceed STUDIO_ZONES_MAX (${STUDIO_CAPS.zones}).`,
       section: "Zones",
+    });
+  }
+  if (project.abilities.length > STUDIO_CAPS.abilities) {
+    results.push({
+      severity: "warning",
+      code: "MANY_ABILITIES",
+      message: `${project.abilities.length} abilities defined; consider keeping <= ${STUDIO_CAPS.abilities} for clean keybinds.`,
+      section: "Abilities",
     });
   }
 

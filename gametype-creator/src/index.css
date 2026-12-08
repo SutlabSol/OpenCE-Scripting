@@ -2,16 +2,234 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: "OpenCE";
+  src: url("/assets/fonts/OpenCE-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Overpass";
+  font-weight: 750;
+  src: url("/assets/fonts/Overpass-750.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Overpass";
+  font-weight: 900;
+  src: url("/assets/fonts/Overpass-900.ttf") format("truetype");
+  font-display: swap;
+}
+
 @layer base {
   html,
   body {
-    background-color: #090e17;
-    color: #e2e8f0;
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: #02060c;
+    color: #c9daf0;
+    font-family: "Overpass", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  html[data-desktop="1"],
+  html[data-desktop="1"] body {
+    background-color: transparent !important;
+    overflow: hidden;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #253b5e #0c1422;
+    scrollbar-color: #2299ff #031024;
   }
+}
+
+/* Authentic Halo CE / OpenCE Shell Palette */
+.haloce-stage {
+  position: relative;
+  background-color: #020813;
+  color: #c9daf0;
+  font-family: "Overpass", system-ui, sans-serif;
+  border: 2px solid #2299ff;
+  border-radius: 26px 26px 14px 14px;
+  box-shadow: 0 0 38px rgba(34, 153, 255, 0.28), 0 26px 54px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+  transition: border-radius 0.16s ease, box-shadow 0.16s ease;
+}
+
+.haloce-stage.haloce-maximized {
+  border-radius: 0px;
+  box-shadow: none;
+}
+
+.haloce-window-bar {
+  background: linear-gradient(180deg, rgba(8, 36, 78, 0.96) 0%, rgba(3, 18, 42, 0.97) 100%);
+  border-bottom: 1.5px solid #2299ff;
+  box-shadow: inset 0 1px 0 rgba(125, 211, 252, 0.35), 0 2px 14px rgba(34, 153, 255, 0.22);
+}
+
+.haloce-curve-notch {
+  background: linear-gradient(180deg, rgba(16, 62, 124, 0.92) 0%, rgba(5, 24, 54, 0.95) 100%);
+  border: 1.5px solid #36afff;
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -2px 14px rgba(54, 175, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.haloce-win-btn {
+  background: linear-gradient(180deg, rgba(10, 42, 86, 0.92) 0%, rgba(4, 18, 42, 0.96) 100%);
+  border: 1.5px solid #2299ff;
+  color: #8fd3ff;
+  transition: all 0.12s ease;
+  box-shadow: inset 0 0 8px rgba(34, 153, 255, 0.25);
+}
+
+.haloce-win-btn:hover {
+  border-color: #ffffff;
+  color: #ffffff;
+  background: linear-gradient(180deg, #2896ff 0%, #1258aa 100%);
+  box-shadow: 0 0 12px rgba(54, 175, 255, 0.65);
+}
+
+.haloce-win-close:hover {
+  border-color: #ffbd7a;
+  color: #ffffff;
+  background: linear-gradient(180deg, #e14b4b 0%, #8f1d24 100%);
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.7);
+}
+
+.haloce-font-title {
+  font-family: "OpenCE", "Overpass", system-ui, sans-serif;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  color: #2896ff;
+  text-shadow: 0 0 22px rgba(54, 175, 255, 0.55), 0 2px 4px rgba(0, 0, 0, 0.9);
+}
+
+.haloce-band {
+  background: linear-gradient(180deg, rgba(2, 16, 40, 0.84) 0%, rgba(1, 10, 26, 0.91) 55%, rgba(2, 14, 34, 0.86) 100%);
+  border-top: 2px solid #2299ff;
+  border-bottom: 2px solid #2299ff;
+  box-shadow: inset 0 0 38px rgba(34, 153, 255, 0.16), 0 0 18px rgba(34, 153, 255, 0.28);
+  backdrop-filter: blur(4px);
+}
+
+.haloce-scanline-box {
+  background-color: rgba(5, 19, 41, 0.88);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(125, 211, 252, 0.045) 0px,
+    rgba(125, 211, 252, 0.045) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  border: 1.5px solid #2299ff;
+  box-shadow: inset 0 0 24px rgba(34, 153, 255, 0.15);
+}
+
+.haloce-scanline-header {
+  background-color: rgba(8, 30, 68, 0.95);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(125, 211, 252, 0.06) 0px,
+    rgba(125, 211, 252, 0.06) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  border-bottom: 1.5px solid #2299ff;
+}
+
+.haloce-card {
+  background: linear-gradient(180deg, rgba(4, 19, 44, 0.90) 0%, rgba(2, 11, 27, 0.94) 100%);
+  border: 1.5px solid #2299ff;
+  box-shadow: inset 0 0 26px rgba(34, 153, 255, 0.14);
+}
+
+.haloce-row {
+  background: rgba(5, 18, 40, 0.72);
+  border: 1px solid rgba(34, 153, 255, 0.28);
+  color: #7cc0ff;
+  transition: all 0.12s ease;
+}
+
+.haloce-row:hover {
+  background: rgba(17, 68, 130, 0.55);
+  border-color: #36afff;
+  color: #ffffff;
+}
+
+.haloce-row-active {
+  background: linear-gradient(90deg, rgba(34, 153, 255, 0.42) 0%, rgba(16, 74, 145, 0.65) 55%, rgba(6, 28, 60, 0.78) 100%);
+  border: 1.5px solid #7dd3fc;
+  box-shadow: 0 0 14px rgba(54, 175, 255, 0.45), inset 0 0 10px rgba(125, 211, 252, 0.25);
+  color: #ffffff;
+}
+
+.haloce-pill {
+  background: linear-gradient(180deg, rgba(8, 34, 72, 0.92) 0%, rgba(3, 15, 34, 0.96) 100%);
+  border: 1.5px solid #2299ff;
+  color: #ffffff;
+  border-radius: 9999px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  box-shadow: inset 0 0 10px rgba(34, 153, 255, 0.25), 0 0 10px rgba(34, 153, 255, 0.18);
+  transition: all 0.12s ease;
+}
+
+.haloce-pill:hover {
+  border-color: #8fd3ff;
+  box-shadow: 0 0 16px rgba(54, 175, 255, 0.55), inset 0 0 14px rgba(125, 211, 252, 0.35);
+}
+
+.haloce-pill-focused {
+  background: linear-gradient(180deg, rgba(165, 215, 255, 0.94) 0%, rgba(72, 162, 245, 0.92) 100%);
+  border: 2px solid #ffffff;
+  color: #021226;
+  border-radius: 9999px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  box-shadow: 0 0 18px rgba(143, 211, 255, 0.75);
+}
+
+.haloce-tab {
+  background: rgba(6, 22, 48, 0.85);
+  border: 1px solid #1d4f86;
+  color: #7cc0ff;
+}
+
+.haloce-tab-active {
+  background: linear-gradient(180deg, #1b5faa 0%, #0d3a70 100%);
+  border: 1.5px solid #59b7ff;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(54, 175, 255, 0.4);
+}
+
+.haloce-nameplate {
+  background: linear-gradient(90deg, rgba(5, 24, 52, 0.95) 0%, rgba(11, 56, 114, 0.92) 60%, rgba(3, 18, 38, 0.98) 100%);
+  border: 1.5px solid #36afff;
+  box-shadow: 0 0 18px rgba(34, 153, 255, 0.38), inset 0 0 14px rgba(54, 175, 255, 0.25);
+}
+
+.opence-green-strip {
+  background: rgba(16, 95, 58, 0.55);
+  border-top: 1px solid rgba(52, 211, 153, 0.45);
+  border-bottom: 1px solid rgba(52, 211, 153, 0.45);
+  color: #6ee7b7;
+}
+
+.opence-orange-rule {
+  border-top: 2px solid #ff9b42;
+  box-shadow: 0 0 10px rgba(255, 155, 66, 0.4);
+}
+
+.haloce-keycap {
+  background: linear-gradient(180deg, #103262 0%, #061834 100%);
+  border: 1.5px solid #2299ff;
+  box-shadow: 0 3px 0 #020a18, inset 0 1px 0 rgba(125, 211, 252, 0.35);
+  color: #7dd3fc;
+}
+
+.haloce-keycap-active {
+  background: linear-gradient(180deg, #42b0ff 0%, #1668c4 100%);
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 3px 0 #082e5c, 0 0 16px rgba(54, 175, 255, 0.65);
+  color: #ffffff;
 }

@@ -1,4 +1,4 @@
-export const APP_VERSION = "0.6.1";
+export const APP_VERSION = "0.8.0";
 
 export interface ReleaseNoteEntry {
   version: string;
@@ -8,6 +8,29 @@ export interface ReleaseNoteEntry {
 }
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
+  {
+    version: "0.8.0",
+    date: "2026-12-08",
+    title: "128-Player Lobby & Scripting Expansion + 8 Massive Gametypes (47 Total)",
+    highlights: [
+      "Upgraded OpenCE Studio C runtime for full 128-player lobbies: refactored Msg 109 HUD sync in network_studio_fx.c to pack HUD text per target client machine (preserving Wire v44), and expanded studio_lua.c caps (8 MiB Lua heap, 400k instruction watchdog, 256 storage keys, 256 spawned objects, 32 spawns/tick, 512 cooldowns).",
+      "Added 8 Massive 128-Player starter presets (47 total): 128-Player Warzone, Mega Infection, 128 Squid Trial, Massive Conquest, 128P Raid Boss, Shrinking Ring BR, Armored Convoy, and Mega King Hills.",
+      "Added Lobby Scale Tuner (Small 2-16 | BTB 16-32 | Massive 32-128) in Mode Knobs to automatically scale Win Score, Match Time, Respawn Timer, and script tuning parameters.",
+      "Optimized nested proximity loops in existing presets (Weeping Angels, Freeze Tag, Blink Arena, Squad Revive) and added 128P Scale dry-run analyzer warnings for unbatched fast O(N^2) loops.",
+    ],
+  },
+  {
+    version: "0.7.0",
+    date: "2026-12-08",
+    title: "Halo CE Community Edition UI Overhaul, Frameless Window, Hybrid Mode & 39 Presets",
+    highlights: [
+      "Authentic Halo CE / OpenCE Community Edition UI overhaul: frameless curved Tauri v2 desktop shell (built-in Minimize / Maximize / Close on a curved top drag bar), OpenCE-Regular display headers, Overpass UI typography, Halo Ring Starfield / Clean Navy backdrop switcher, and Simple vs. Full Studio toggle.",
+      "Added Hybrid Stack mode (Visual Rules + Mutators + Abilities + Mode Knobs + Preset Lua combined cleanly) plus schema-driven Visual Mode Knobs on presets for zero-code remixing.",
+      "Added Keybind Abilities Studio ([Q]/[E]/[Ctrl]/[RMB]/[R]/[Space]), expanded Mutator Bricks from 12 to 24 with One-Click Combo Packs, upgraded Visual Trigger Condition Chips (5 new events + 15 new actions), and built-in 8-Map Tactical Radar schematics with symmetry mirroring.",
+      "Expanded the ready-to-play Starter Preset Library from 19 to 39 modes (Red Light Green Light, Floor Is Lava, Weeping Angels, Agar Titans, Sumo Bumper Hogs, Body Snatchers, Shadow Ninja, Portal Arena, Recoil Flight, Titanfall Parkour, InstaGib Railgun, Gun Roulette, Assassin Contract, Squad Revive DBNO, Active Reload, Build-a-Fort, Moving Payload, Firefight Waves, Giants vs Ants, and Prestige RPG).",
+      "Added Installed Gametypes Library browser, 40-step Undo/Redo (Ctrl+Z/Y) with draft autosave, searchable 47-method Lua API cheatsheet, and interactive Event Dry-Run Simulator.",
+    ],
+  },
   {
     version: "0.6.1",
     date: "2026-12-07",

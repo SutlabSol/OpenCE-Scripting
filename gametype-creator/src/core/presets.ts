@@ -1,8 +1,13 @@
 import { createDefaultMutators } from "./mutators";
+import { buildExpandedPresets } from "./presetsExpanded";
+import { buildMassive128Presets } from "./presetsMassive";
 import type {
   BaseGametype,
   CheatOptionsSettings,
   GametypeProject,
+  LobbyScale,
+  PresetCategory,
+  PresetParamSpec,
   RoleDefinition,
 } from "./schema";
 
@@ -139,6 +144,9 @@ export function createBlankProject(base: BaseGametype = "slayer"): GametypeProje
     forgeProps: [],
     triggers: [],
     mutators: createDefaultMutators(),
+    abilities: [],
+    presetParamSpecs: [],
+    presetParams: {},
     script: {
       mode: "generated",
       customLua: "",
@@ -155,12 +163,31 @@ function makePreset(
   description: string,
   tags: string[],
   customize: (p: GametypeProject) => void,
-  lua: string
+  lua: string,
+  extras?: {
+    category?: PresetCategory;
+    playerCount?: string;
+    lobbyScale?: LobbyScale;
+    presetParamSpecs?: PresetParamSpec[];
+    presetParams?: Record<string, number | boolean | string>;
+  }
 ): GametypeProject {
   const p = createBlankProject(base);
-  p.meta = { id, name: name.slice(0, 11), author: "OpenCE Studio", version: "1.0.0", description, tags };
+  p.meta = {
+    id,
+    name: name.slice(0, 11),
+    author: "OpenCE Studio",
+    version: "1.0.0",
+    description,
+    tags,
+    category: extras?.category ?? "Classic",
+    playerCount: extras?.playerCount ?? "2–128 Players",
+    lobbyScale: extras?.lobbyScale,
+  };
   customize(p);
-  p.script = { mode: "custom", customLua: lua.trim() + "\n", sappCompat: false, scriptFile: "" };
+  p.presetParamSpecs = extras?.presetParamSpecs ?? [];
+  p.presetParams = extras?.presetParams ?? {};
+  p.script = { mode: "hybrid", customLua: lua.trim() + "\n", sappCompat: false, scriptFile: "" };
   return p;
 }
 
@@ -452,7 +479,25 @@ export const STARTER_PRESETS: GametypeProject[] = [
       p.options.noMapWeapons = true;
       p.options.timeLimit = 20;
     },
-    PROP_HUNT_LUA.replace("%CONVERT%", "false").replace("%MIMIC%", "false")
+    PROP_HUNT_LUA.replace("%CONVERT%", "false").replace("%MIMIC%", "false"),
+    {
+      category: "Party",
+      playerCount: "2–128 Players",
+      presetParamSpecs: [
+        { key: "hide_seconds", label: "Hide Countdown", type: "number", min: 10, max: 90, step: 5, unit: "sec" },
+        { key: "seek_seconds", label: "Seek Time Limit", type: "number", min: 60, max: 360, step: 15, unit: "sec" },
+        { key: "hunter_miss_penalty", label: "Hunter Miss Penalty", type: "number", min: 0, max: 0.3, step: 0.02 },
+        { key: "auto_taunt_sec", label: "Auto Taunt Interval", type: "number", min: 0, max: 60, step: 5, unit: "sec" },
+        { key: "convert_caught_props", label: "Convert Caught Props (Tag)", type: "boolean" },
+      ],
+      presetParams: {
+        hide_seconds: 30,
+        seek_seconds: 180,
+        hunter_miss_penalty: 0.08,
+        auto_taunt_sec: 20,
+        convert_caught_props: false,
+      },
+    }
   ),
 
   // 2. Prop Tag
@@ -467,7 +512,17 @@ export const STARTER_PRESETS: GametypeProject[] = [
       p.universal.radar = false;
       p.options.noMapWeapons = true;
     },
-    PROP_HUNT_LUA.replace("%CONVERT%", "true").replace("%MIMIC%", "false")
+    PROP_HUNT_LUA.replace("%CONVERT%", "true").replace("%MIMIC%", "false"),
+    {
+      category: "Party",
+      playerCount: "4–128 Players",
+      presetParamSpecs: [
+        { key: "hide_seconds", label: "Hide Countdown", type: "number", min: 10, max: 90, step: 5, unit: "sec" },
+        { key: "seek_seconds", label: "Seek Time Limit", type: "number", min: 60, max: 360, step: 15, unit: "sec" },
+        { key: "hunter_miss_penalty", label: "Hunter Miss Penalty", type: "number", min: 0, max: 0.3, step: 0.02 },
+      ],
+      presetParams: { hide_seconds: 30, seek_seconds: 180, hunter_miss_penalty: 0.08 },
+    }
   ),
 
   // 3. Mimic Slayer FFA
@@ -482,7 +537,8 @@ export const STARTER_PRESETS: GametypeProject[] = [
       p.universal.scoreToWin = 25;
       p.universal.radar = false;
     },
-    PROP_HUNT_LUA.replace("%CONVERT%", "false").replace("%MIMIC%", "true")
+    PROP_HUNT_LUA.replace("%CONVERT%", "false").replace("%MIMIC%", "true"),
+    { category: "Party", playerCount: "2–128 Players" }
   ),
 
   // 4. Battle Royale Shrinking Storm
@@ -538,7 +594,8 @@ timer.every(30.0, function()
   world.spawn('rocket_launcher', ox + 1.2, oy, cz + 0.8)
   if fslot then world.navpoint(0, fslot, { team = 'all', icon = 0 }) end
   match.broadcast('SUPPLY DROP inbound near Map Center!')
-end)`
+end)`,
+    { category: "Tactical", playerCount: "4–128 Players" }
   ),
 
   // 5. Grapple & Rocket Jump Arena
@@ -581,7 +638,8 @@ studio.on('input_edge', function(pl, key)
       pl:play_sound('charge')
     end
   end
-end)`
+end)`,
+    { category: "Movement", playerCount: "2–128 Players" }
   ),
 
   // 6. Super Smash Halo
@@ -615,7 +673,8 @@ studio.on('damage_pre', function(ev)
   end
   v:hud_text(string.format('SMASH DAMAGE: %d%%!', v.data.pct))
   ev.multiplier = 0.05
-end)`
+end)`,
+    { category: "Party", playerCount: "2–128 Players" }
   ),
 
   // 7. One in the Chamber Deluxe
@@ -650,7 +709,8 @@ studio.on('kill', function(k, v)
   local clip = k:ammo()
   k:set_ammo((clip or 0) + 1, 0)
   k:hud_text(string.format('+1 Round! Streak: %d', k.data.streak))
-end)`
+end)`,
+    { category: "Classic", playerCount: "2–128 Players" }
   ),
 
   // 8. Custom 16-Rung Gun Game Ladder
@@ -697,7 +757,8 @@ studio.on('kill', function(k, v, melee)
   else
     equip_tier(k)
   end
-end)`
+end)`,
+    { category: "Classic", playerCount: "2–128 Players" }
   ),
 
   // 9. CS:GO Search & Destroy + Economy
@@ -811,7 +872,8 @@ timer.every(1.0, function()
       match.end_round(1 - atk_team, 'Time Expired'); timer.after(1.5, reset_round)
     end
   end
-end)`
+end)`,
+    { category: "Tactical", playerCount: "4–128 Players" }
   ),
 
   // 10. Freeze Tag Tactical
@@ -825,9 +887,10 @@ end)`
       p.universal.scoreToWin = 5;
       p.options.timeLimit = 15;
     },
-    `-- Freeze Tag Tactical (Pure Lua on lethal_damage)
+    `-- Freeze Tag Tactical (Pure Lua on lethal_damage, 128P batch-optimized)
 local round_ending = false
-studio.on('match_start', function() round_ending = false end)
+local ft_stride = 0
+studio.on('match_start', function() round_ending = false; ft_stride = 0 end)
 studio.on('player_spawn', function(pl) pl.data.frozen = false; pl.data.thaw = 0; pl:freeze(false) end)
 studio.on('lethal_damage', function(ev)
   local v = ev.victim
@@ -842,27 +905,38 @@ studio.on('lethal_damage', function(ev)
 end)
 timer.every(0.25, function()
   if round_ending then return end
+  ft_stride = (ft_stride + 1) % 2
   local list = world.players()
   local alive_u = { [0]=0, [1]=0 }
   local frozen_u = { [0]=0, [1]=0 }
+  local frozen_list, free_list = {}, {}
   for _, p in ipairs(list) do
     if p:alive() and (p:team() == 0 or p:team() == 1) then
-      if p.data.frozen then frozen_u[p:team()] = frozen_u[p:team()] + 1
-      else alive_u[p:team()] = alive_u[p:team()] + 1 end
+      if p.data.frozen then
+        frozen_u[p:team()] = frozen_u[p:team()] + 1
+        frozen_list[#frozen_list + 1] = p
+      else
+        alive_u[p:team()] = alive_u[p:team()] + 1
+        free_list[#free_list + 1] = p
+      end
     end
   end
-  for _, f in ipairs(list) do
-    if f:alive() and f.data.frozen then
+  local batch_all = #frozen_list <= 16
+  for _, f in ipairs(frozen_list) do
+    if batch_all or (f.slot % 2) == ft_stride then
       local fx, fy, fz = f:pos()
       local near = false
-      for _, ally in ipairs(list) do
-        if ally ~= f and ally:alive() and not ally.data.frozen and ally:team() == f:team() then
+      local fteam = f:team()
+      for _, ally in ipairs(free_list) do
+        if ally:team() == fteam then
           local ax, ay, az = ally:pos()
-          if vec_dist(fx, fy, fz, ax, ay, az) <= 3.5 then near = true; break end
+          local dx, dy, dz = fx - ax, fy - ay, fz - az
+          if (dx*dx + dy*dy + dz*dz) <= 12.25 then near = true; break end
         end
       end
+      local dt = batch_all and 0.25 or 0.5
       if near then
-        f.data.thaw = (f.data.thaw or 0) + 0.25
+        f.data.thaw = (f.data.thaw or 0) + dt
         f:hud_text(string.format('Thawing... %d%%', math.min(100, math.floor(f.data.thaw / 2.5 * 100))))
         if f.data.thaw >= 2.5 then
           f.data.frozen = false; f:freeze(false); f:set_shields(1.0)
@@ -883,7 +957,8 @@ timer.every(0.25, function()
     match.end_round(0, 'Blue Team Frozen')
     timer.after(1.5, function() round_ending = false end)
   end
-end)`
+end)`,
+    { category: "Tactical", playerCount: "4–128 Players" }
   ),
 
   // 11. VIP Escort & Extraction
@@ -938,7 +1013,8 @@ timer.every(0.5, function()
     match.end_round(0, 'VIP Extracted Safely!')
     timer.after(1.5, pick_vip)
   end
-end)`
+end)`,
+    { category: "Tactical", playerCount: "4–128 Players" }
   ),
 
   // 12. Squad Classes RPG
@@ -1002,7 +1078,8 @@ studio.on('input_edge', function(pl, key)
     pl:set_pos(x + (dx or 0)*5.0, y + (dy or 0)*5.0, z + 0.4)
   end
   pl:play_sound('charge')
-end)`
+end)`,
+    { category: "Tactical", playerCount: "2–128 Players" }
   ),
 
   // 13. Alpha Infection & Last Man Standing
@@ -1077,7 +1154,8 @@ studio.on('kill', function(k, v)
       timer.after(1.5, seed_infection)
     end
   end
-end)`
+end)`,
+    { category: "Party", playerCount: "3–128 Players" }
   ),
 
   // 14. Juggernaut Titan Boss
@@ -1117,7 +1195,8 @@ studio.on('kill', function(k, v)
   if v and v.slot == jug_slot and k and k ~= v then
     k:add_score(2); make_jug(k)
   end
-end)`
+end)`,
+    { category: "Classic", playerCount: "3–128 Players" }
   ),
 
   // 15. Horde Zombies & Mystery Box
@@ -1160,7 +1239,8 @@ studio.on('input_edge', function(pl, key)
     pl:play_sound('teleporter')
     pl:hud_text('Mystery Box rolled! Cash: $' .. pl.data.cash)
   end
-end)`
+end)`,
+    { category: "PvE / Bots", playerCount: "1–8 Co-op / Bots" }
   ),
 
   // 16. Crazy King Chaos Hills
@@ -1200,7 +1280,8 @@ timer.every(30.0, function()
   match.set_timer(30, { warn=5 })
   match.broadcast('CHAOS SHIFT: ' .. MODES[cur] .. '!')
   apply_chaos()
-end)`
+end)`,
+    { category: "Party", playerCount: "2–128 Players" }
   ),
 
   // 17. Oddball Hot Potato
@@ -1235,7 +1316,8 @@ timer.every(1.0, function()
       end
     end
   end
-end)`
+end)`,
+    { category: "Party", playerCount: "2–128 Players" }
   ),
 
   // 18. Turbo Kart Race
@@ -1264,7 +1346,8 @@ studio.on('input_edge', function(pl, key)
     pl:hud_text('NITRO BOOST!')
     timer.after(3.0, function() if pl:alive() then pl:set_speed(1.0) end end)
   end
-end)`
+end)`,
+    { category: "Movement", playerCount: "2–128 Players" }
   ),
 
   // 19. Tactical CTF Fortifications
@@ -1295,8 +1378,11 @@ studio.on('input_edge', function(pl, key)
     pl:set_speed(1.38); pl:hud_text('SPRINT BURST!')
     timer.after(3.0, function() if pl:alive() then pl:set_speed(1.0) end end)
   end
-end)`
+end)`,
+    { category: "Tactical", playerCount: "4–128 Players" }
   ),
+  ...buildExpandedPresets(makePreset),
+  ...buildMassive128Presets(makePreset),
 ];
 
 export const COMMUNITY_LIBRARY_SEED: CommunityCatalogEntry[] = STARTER_PRESETS.map((p) => ({
