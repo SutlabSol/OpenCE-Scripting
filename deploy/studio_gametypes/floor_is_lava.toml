@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Rising molten Z-plane floods the arena! Climb elevated geometry & synced Forge stepping crates while pressing [Q] to Grapple!"
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

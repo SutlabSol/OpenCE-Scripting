@@ -30,8 +30,10 @@ OpenCE Studio gametypes (-std=gnu89).
 #include "units/unit_definitions.h"
 #include "units/units.h"
 #include "bots.h"
+#include "latency_meter.h"
 #include "network_chat.h"
 #include "network_studio_fx.h"
+#include "server_director.h"
 #include "studio_gametype.h"
 #include "studio_lua.h"
 
@@ -388,6 +390,244 @@ static void studio_push_player_by_slot(lua_State *L, short slot)
 		lua_pushnil(L);
 	else
 		studio_push_player(L, p_idx);
+}
+
+static void studio_push_object(lua_State *L, long object_index)
+{
+	long *ud;
+
+	if (object_index == NONE || !object_try_and_get(object_index))
+	{
+		lua_pushnil(L);
+		return;
+	}
+	ud = (long *)lua_newuserdata(L, sizeof(long));
+	*ud = object_index;
+	luaL_getmetatable(L, "StudioObject");
+	lua_setmetatable(L, -2);
+}
+
+static long studio_arg_object_id(lua_State *L, int idx)
+{
+	long *ud;
+
+	if (lua_isuserdata(L, idx))
+	{
+		ud = (long *)luaL_testudata(L, idx, "StudioObject");
+		if (ud)
+			return *ud;
+	}
+	if (lua_isinteger(L, idx) || lua_isnumber(L, idx))
+		return (long)lua_tointeger(L, idx);
+	luaL_argerror(L, idx, "StudioObject or integer object id expected");
+	return NONE;
+}
+
+static long studio_check_object_ud(lua_State *L, int idx)
+{
+	long *ud = (long *)luaL_checkudata(L, idx, "StudioObject");
+	return ud ? *ud : NONE;
+}
+
+static char const *studio_object_type_name(short object_type)
+{
+	switch (object_type)
+	{
+	case _object_type_biped: return "biped";
+	case _object_type_vehicle: return "vehicle";
+	case _object_type_weapon: return "weapon";
+	case _object_type_equipment: return "equipment";
+	case _object_type_garbage: return "garbage";
+	case _object_type_projectile: return "projectile";
+	case _object_type_scenery: return "scenery";
+	case _object_type_machine:
+	case _object_type_control:
+	case _object_type_light_fixture: return "device";
+	default: return "unknown";
+	}
+}
+
+static int l_obj_tostring(lua_State *L)
+{
+	long id = studio_check_object_ud(L, 1);
+	lua_pushfstring(L, "Object(%d)", (int)id);
+	return 1;
+}
+
+static int l_obj_eq(lua_State *L)
+{
+	long a = studio_check_object_ud(L, 1);
+	long b = studio_check_object_ud(L, 2);
+	lua_pushboolean(L, a == b);
+	return 1;
+}
+
+static int l_obj_index(lua_State *L)
+{
+	(void)studio_check_object_ud(L, 1);
+	luaL_getmetatable(L, "StudioObjectMethods");
+	lua_pushvalue(L, 2);
+	lua_rawget(L, -2);
+	return 1;
+}
+
+static int l_obj_valid(lua_State *L)
+{
+	long id = studio_check_object_ud(L, 1);
+	lua_pushboolean(L, id != NONE && object_try_and_get(id) != NULL);
+	return 1;
+}
+
+static int l_obj_id(lua_State *L)
+{
+	long id = studio_check_object_ud(L, 1);
+	lua_pushinteger(L, (lua_Integer)id);
+	return 1;
+}
+
+static int l_obj_tag(lua_State *L)
+{
+	long id = studio_check_object_ud(L, 1);
+	struct object_datum *o = id != NONE ? object_try_and_get(id) : NULL;
+	char const *tn = o ? tag_get_name(o->definition_index) : NULL;
+	if (!tn)
+		lua_pushnil(L);
+	else
+		lua_pushstring(L, tn);
+	return 1;
+}
+
+static int l_obj_type(lua_State *L)
+{
+	long id = studio_check_object_ud(L, 1);
+	struct object_datum *o = id != NONE ? object_try_and_get(id) : NULL;
+	if (!o)
+		lua_pushnil(L);
+	else
+		lua_pushstring(L, studio_object_type_name(o->object.type));
+	return 1;
+}
+
+static int l_obj_pos(lua_State *L)
+{
+	long id = studio_check_object_ud(L, 1);
+	struct object_datum *o = id != NONE ? object_try_and_get(id) : NULL;
+	if (!o)
+		return 0;
+	lua_pushnumber(L, (lua_Number)o->object.position.x);
+	lua_pushnumber(L, (lua_Number)o->object.position.y);
+	lua_pushnumber(L, (lua_Number)o->object.position.z);
+	return 3;
+}
+
+static int l_obj_set_pos(lua_State *L)
+{
+	long id = studio_check_object_ud(L, 1);
+	real_point3d pos;
+	struct object_datum *o = id != NONE ? object_try_and_get(id) : NULL;
+
+	pos.x = (real)luaL_checknumber(L, 2);
+	pos.y = (real)luaL_checknumber(L, 3);
+	pos.z = (real)luaL_checknumber(L, 4);
+	if (o && studio_coord_ok(pos.x, pos.y, pos.z))
+	{
+		object_set_position(id, &pos, NULL, NULL);
+		o->object.translational_velocity.i = 0.0f;
+		o->object.translational_velocity.j = 0.0f;
+		o->object.translational_velocity.k = 0.0f;
+	}
+	return 0;
+}
+
+static int l_obj_vel(lua_State *L)
+{
+	long id = studio_check_object_ud(L, 1);
+	struct object_datum *o = id != NONE ? object_try_and_get(id) : NULL;
+	if (!o)
+		return 0;
+	lua_pushnumber(L, (lua_Number)o->object.translational_velocity.i);
+	lua_pushnumber(L, (lua_Number)o->object.translational_velocity.j);
+	lua_pushnumber(L, (lua_Number)o->object.translational_velocity.k);
+	return 3;
+}
+
+static void studio_detach_biped_for_impulse(long unit_index, struct object_datum *target,
+	real vx, real vy, real vz);
+
+static int l_obj_set_vel(lua_State *L)
+{
+	long id = studio_check_object_ud(L, 1);
+	real vx = (real)luaL_checknumber(L, 2);
+	real vy = (real)luaL_checknumber(L, 3);
+	real vz = (real)luaL_checknumber(L, 4);
+	struct object_datum *o = id != NONE ? object_try_and_get(id) : NULL;
+
+	if (!o || !studio_finite_f(vx) || !studio_finite_f(vy) || !studio_finite_f(vz))
+		return 0;
+	vx = PIN(vx, -200.0f, 200.0f);
+	vy = PIN(vy, -200.0f, 200.0f);
+	vz = PIN(vz, -200.0f, 200.0f);
+	o->object.translational_velocity.i = vx;
+	o->object.translational_velocity.j = vy;
+	o->object.translational_velocity.k = vz;
+	if (o->object.type == _object_type_biped)
+		studio_detach_biped_for_impulse(id, o, vx, vy, vz);
+	return 0;
+}
+
+static int l_obj_health(lua_State *L)
+{
+	long id = studio_check_object_ud(L, 1);
+	struct object_datum *o = id != NONE ? object_try_and_get(id) : NULL;
+	lua_pushnumber(L, o ? (lua_Number)o->object.body_vitality : 0.0);
+	return 1;
+}
+
+static int l_obj_shields(lua_State *L)
+{
+	long id = studio_check_object_ud(L, 1);
+	struct object_datum *o = id != NONE ? object_try_and_get(id) : NULL;
+	lua_pushnumber(L, o ? (lua_Number)o->object.shield_vitality : 0.0);
+	return 1;
+}
+
+static int l_obj_set_health(lua_State *L)
+{
+	long id = studio_check_object_ud(L, 1);
+	real v = (real)luaL_checknumber(L, 2);
+	struct object_datum *o = id != NONE ? object_try_and_get(id) : NULL;
+	if (o && studio_finite_f(v))
+		o->object.body_vitality = PIN(v, 0.0f, 10.0f);
+	return 0;
+}
+
+static int l_obj_set_shields(lua_State *L)
+{
+	long id = studio_check_object_ud(L, 1);
+	real v = (real)luaL_checknumber(L, 2);
+	struct object_datum *o = id != NONE ? object_try_and_get(id) : NULL;
+	if (o && studio_finite_f(v))
+		o->object.shield_vitality = PIN(v, 0.0f, 10.0f);
+	return 0;
+}
+
+static int l_obj_owner(lua_State *L)
+{
+	long id = studio_check_object_ud(L, 1);
+	struct object_datum *o = id != NONE ? object_try_and_get(id) : NULL;
+	if (!o || o->object.owner_player_index == NONE)
+		lua_pushnil(L);
+	else
+		studio_push_player(L, o->object.owner_player_index);
+	return 1;
+}
+
+static int l_obj_delete(lua_State *L)
+{
+	long id = studio_check_object_ud(L, 1);
+	if (id != NONE && studio_spawned_remove_if_owned(id) && object_try_and_get(id))
+		object_delete(id);
+	return 0;
 }
 
 static int l_player_tostring(lua_State *L)
@@ -908,7 +1148,7 @@ static int l_player_exit_vehicle(lua_State *L)
 static int l_player_enter_vehicle(lua_State *L)
 {
 	short slot = studio_check_player_slot(L, 1);
-	long veh = (long)luaL_checkinteger(L, 2);
+	long veh = studio_arg_object_id(L, 2);
 	short seat = (short)luaL_optinteger(L, 3, 0);
 	struct player_datum *p = NULL;
 	struct unit_datum *u = studio_unit_for_slot(slot, &p);
@@ -923,6 +1163,90 @@ static int l_player_enter_vehicle(lua_State *L)
 	}
 	lua_pushboolean(L, ok);
 	return 1;
+}
+
+static int l_player_vehicle(lua_State *L)
+{
+	short slot = studio_check_player_slot(L, 1);
+	struct unit_datum *u = studio_unit_for_slot(slot, NULL);
+	if (!u || u->object.parent_object_index == NONE || u->unit.parent_seat_index == NONE)
+	{
+		lua_pushnil(L);
+		return 1;
+	}
+	studio_push_object(L, u->object.parent_object_index);
+	return 1;
+}
+
+static int l_player_seat(lua_State *L)
+{
+	short slot = studio_check_player_slot(L, 1);
+	struct unit_datum *u = studio_unit_for_slot(slot, NULL);
+	if (!u || u->object.parent_object_index == NONE || u->unit.parent_seat_index == NONE)
+	{
+		lua_pushnil(L);
+		return 1;
+	}
+	lua_pushinteger(L, (lua_Integer)u->unit.parent_seat_index);
+	return 1;
+}
+
+static int l_player_is_crouching(lua_State *L)
+{
+	short slot = studio_check_player_slot(L, 1);
+	struct player_datum *p = NULL;
+	struct unit_datum *u = studio_unit_for_slot(slot, &p);
+	struct biped_datum *b = (u && p && u->object.type == _object_type_biped) ? biped_try_and_get(p->unit_index) : NULL;
+	boolean crouching = FALSE;
+	if (u)
+		crouching = (b && b->biped.crouch > 0.5f) || TEST_FLAG(u->unit.control_flags, _unit_control_crouch_modifier_bit);
+	lua_pushboolean(L, crouching ? 1 : 0);
+	return 1;
+}
+
+static int l_player_is_airborne(lua_State *L)
+{
+	short slot = studio_check_player_slot(L, 1);
+	struct player_datum *p = NULL;
+	struct unit_datum *u = studio_unit_for_slot(slot, &p);
+	struct biped_datum *b = (u && p && u->object.type == _object_type_biped) ? biped_try_and_get(p->unit_index) : NULL;
+	lua_pushboolean(L, (b && TEST_FLAG(b->biped.flags, _biped_airborne_bit)) ? 1 : 0);
+	return 1;
+}
+
+static int l_player_ping(lua_State *L)
+{
+	short slot = studio_check_player_slot(L, 1);
+	long ms = VALID_INDEX(slot, HALO_PORT_MAXIMUM_NETWORK_PLAYERS) ? latency_meter_player_ping(slot) : NONE;
+	lua_pushinteger(L, (lua_Integer)(ms >= 0 ? ms : 0));
+	return 1;
+}
+
+static int l_player_respawn(lua_State *L)
+{
+	short slot = studio_check_player_slot(L, 1);
+	struct player_datum *p = distributed_player(slot);
+	if (p && !p->quit_out_of_game)
+	{
+		if (p->unit_index != NONE && object_try_and_get(p->unit_index))
+			object_deplete_body(p->unit_index);
+		p->respawn_timer = 0;
+		p->respawn_penalty = 0;
+	}
+	return 0;
+}
+
+static int l_player_set_respawn_time(lua_State *L)
+{
+	short slot = studio_check_player_slot(L, 1);
+	lua_Number sec = luaL_checknumber(L, 2);
+	struct player_datum *p = distributed_player(slot);
+	if (p && !p->quit_out_of_game && studio_finite_f((real)sec))
+	{
+		long ticks = (long)(sec * (lua_Number)TICKS_PER_SECOND + 0.5);
+		p->respawn_timer = PIN(ticks, 0L, 300L * TICKS_PER_SECOND);
+	}
+	return 0;
 }
 
 static int l_player_hud_text(lua_State *L)
@@ -1271,12 +1595,62 @@ static int l_world_spawn(lua_State *L)
 
 static int l_world_delete(lua_State *L)
 {
-	long obj = (long)luaL_checkinteger(L, 1);
+	long obj = studio_arg_object_id(L, 1);
 
 	/* Restrict deletion strictly to objects spawned by Lua world.spawn(). */
 	if (obj != NONE && studio_spawned_remove_if_owned(obj) && object_try_and_get(obj))
 		object_delete(obj);
 	return 0;
+}
+
+static int l_world_object(lua_State *L)
+{
+	long id = studio_arg_object_id(L, 1);
+	studio_push_object(L, id);
+	return 1;
+}
+
+static int l_world_objects_in_radius(lua_State *L)
+{
+	real cx = (real)luaL_checknumber(L, 1);
+	real cy = (real)luaL_checknumber(L, 2);
+	real cz = (real)luaL_checknumber(L, 3);
+	real radius = (real)luaL_checknumber(L, 4);
+	char const *filter = luaL_optstring(L, 5, NULL);
+	struct object_iterator it;
+	struct object_datum *obj;
+	real r2;
+	int n = 1;
+
+	lua_newtable(L);
+	if (!studio_coord_ok(cx, cy, cz) || !studio_finite_f(radius) || radius <= 0.0f)
+		return 1;
+	if (radius > 500.0f)
+		radius = 500.0f;
+	r2 = radius * radius;
+	object_iterator_new(&it, _object_mask_all, 0);
+	while ((obj = (struct object_datum *)object_iterator_next(&it)) != NULL)
+	{
+		real dx = obj->object.position.x - cx;
+		real dy = obj->object.position.y - cy;
+		real dz = obj->object.position.z - cz;
+		if ((dx * dx + dy * dy + dz * dz) > r2)
+			continue;
+		if (filter && filter[0] && strcmp(studio_object_type_name(obj->object.type), filter) != 0)
+			continue;
+		studio_push_object(L, it.index);
+		if (!lua_isnil(L, -1))
+		{
+			lua_rawseti(L, -2, n++);
+			if (n > 128)
+				break;
+		}
+		else
+		{
+			lua_pop(L, 1);
+		}
+	}
+	return 1;
 }
 
 static int l_world_spawn_prop(lua_State *L)
@@ -1657,9 +2031,69 @@ static int l_match_seconds(lua_State *L)
 	return 1;
 }
 
+static int l_match_score_limit(lua_State *L)
+{
+	lua_pushinteger(L, (lua_Integer)game_engine_get_variant()->universal_variant.score_to_win);
+	return 1;
+}
+
+static int l_match_base_engine(lua_State *L)
+{
+	switch (game_engine_get_variant()->game_engine_index)
+	{
+	case game_engine_slayer: lua_pushstring(L, "slayer"); break;
+	case game_engine_ctf: lua_pushstring(L, "ctf"); break;
+	case game_engine_oddball: lua_pushstring(L, "oddball"); break;
+	case game_engine_king: lua_pushstring(L, "king"); break;
+	case game_engine_race: lua_pushstring(L, "race"); break;
+	default: lua_pushstring(L, "none"); break;
+	}
+	return 1;
+}
+
+static int l_match_team_score(lua_State *L)
+{
+	long team = (long)luaL_checkinteger(L, 1);
+	if (team != 0 && team != 1)
+	{
+		lua_pushinteger(L, 0);
+		return 1;
+	}
+	lua_pushinteger(L, (lua_Integer)game_engine_get_team_score(team));
+	return 1;
+}
+
 static int l_bots_wanted_count(lua_State *L)
 {
 	lua_pushinteger(L, (lua_Integer)bots_wanted_count());
+	return 1;
+}
+
+static int l_bots_skill(lua_State *L)
+{
+	lua_pushinteger(L, (lua_Integer)bots_skill());
+	return 1;
+}
+
+static int l_bots_teams(lua_State *L)
+{
+	lua_pushinteger(L, (lua_Integer)bots_teams());
+	return 1;
+}
+
+static int l_bots_count(lua_State *L)
+{
+	struct data_iterator it;
+	struct player_datum *player;
+	long count = 0;
+
+	data_iterator_new(&it, player_data);
+	while ((player = (struct player_datum *)data_iterator_next(&it)) != NULL)
+	{
+		if (!player->quit_out_of_game && bots_machine_is_bot(player->network_player_data.machine_index))
+			count++;
+	}
+	lua_pushinteger(L, (lua_Integer)count);
 	return 1;
 }
 
@@ -1668,6 +2102,26 @@ static int l_bots_is_bot(lua_State *L)
 	short slot = (short)luaL_checkinteger(L, 1);
 	struct player_datum *p = distributed_player(slot);
 	lua_pushboolean(L, p && bots_machine_is_bot(p->network_player_data.machine_index));
+	return 1;
+}
+
+static int l_server_command(lua_State *L)
+{
+	char const *cmd = luaL_checkstring(L, 1);
+	boolean result = FALSE;
+
+	if (!studio_lua_command_allowed(cmd))
+	{
+		studio_lua_report_error("server.command", "disallowed or invalid command");
+		lua_pushboolean(L, 0);
+		return 1;
+	}
+	if (!server_command_try(cmd, &result))
+	{
+		lua_pushboolean(L, 0);
+		return 1;
+	}
+	lua_pushboolean(L, result ? 1 : 0);
 	return 1;
 }
 
@@ -1836,7 +2290,18 @@ static char const STUDIO_LUA_PRELUDE_SAPP[] =
 "  EVENT_DIE = 'kill', EVENT_CHAT = 'chat',\n"
 "  EVENT_COMMAND = 'chat', EVENT_TICK = 'tick',\n"
 "  EVENT_GAME_START = 'match_start', EVENT_GAME_END = 'match_end',\n"
-"  EVENT_DAMAGE_APPLICATION = 'damage_pre'\n"
+"  EVENT_DAMAGE_APPLICATION = 'damage_pre',\n"
+"  EVENT_VEHICLE_ENTER = 'vehicle_enter', EVENT_VEHICLE_EXIT = 'vehicle_exit',\n"
+"  EVENT_WEAPON_PICKUP = 'weapon_pickup', EVENT_WEAPON_DROP = 'weapon_drop',\n"
+"  EVENT_WEAPON_RELOAD = 'weapon_reload', EVENT_GRENADE_THROW = 'grenade_throw',\n"
+"  EVENT_PROJECTILE_IMPACT = 'projectile_impact',\n"
+"  EVENT_FLAG_PICKUP = 'flag_pickup', EVENT_FLAG_SCORE = 'flag_score',\n"
+"  EVENT_FLAG_RETURN = 'flag_return',\n"
+"  EVENT_ODDBALL_PICKUP = 'oddball_pickup', EVENT_ODDBALL_DROP = 'oddball_drop',\n"
+"  EVENT_HILL_ENTER = 'hill_enter', EVENT_HILL_EXIT = 'hill_exit',\n"
+"  EVENT_RACE_LAP = 'race_lap', EVENT_TEAM_CHANGE = 'player_team_change',\n"
+"  EVENT_WEAPON_FIRE = 'weapon_fire', EVENT_INPUT_EDGE = 'input_edge',\n"
+"  EVENT_LETHAL_DAMAGE = 'lethal_damage'\n"
 "}\n"
 "function register_callback(ev, fn_name)\n"
 "  studio.on(ev, function(a, b, c, d)\n"
@@ -1881,7 +2346,10 @@ static char const STUDIO_LUA_PRELUDE_SAPP[] =
 "  end\n"
 "  return ''\n"
 "end\n"
-"function execute_command(cmd) studio.log('[sapp execute_command ignored] ' .. tostring(cmd)) end\n"
+"function execute_command(cmd)\n"
+"  if server and server.command then return server.command(tostring(cmd)) end\n"
+"  return false\n"
+"end\n"
 "function sapp_timer(ms, fn_name, ...)\n"
 "  local args = {...}\n"
 "  local tid\n"
@@ -1977,6 +2445,13 @@ static void studio_lua_register_api(lua_State *L)
 		{ "freeze", l_player_freeze },
 		{ "enter_vehicle", l_player_enter_vehicle },
 		{ "exit_vehicle", l_player_exit_vehicle },
+		{ "vehicle", l_player_vehicle },
+		{ "seat", l_player_seat },
+		{ "is_crouching", l_player_is_crouching },
+		{ "is_airborne", l_player_is_airborne },
+		{ "ping", l_player_ping },
+		{ "respawn", l_player_respawn },
+		{ "set_respawn_time", l_player_set_respawn_time },
 		{ "hud_text", l_player_hud_text },
 		{ "chat", l_player_chat },
 		{ "play_sound", l_player_play_sound },
@@ -2005,6 +2480,8 @@ static void studio_lua_register_api(lua_State *L)
 	static luaL_Reg const world_lib[] = {
 		{ "players", l_world_players },
 		{ "player", l_world_player },
+		{ "object", l_world_object },
+		{ "objects_in_radius", l_world_objects_in_radius },
 		{ "spawn", l_world_spawn },
 		{ "delete", l_world_delete },
 		{ "spawn_prop", l_world_spawn_prop },
@@ -2034,11 +2511,38 @@ static void studio_lua_register_api(lua_State *L)
 		{ "swap_teams", l_match_swap_teams },
 		{ "tick", l_match_tick },
 		{ "seconds", l_match_seconds },
+		{ "score_limit", l_match_score_limit },
+		{ "base_engine", l_match_base_engine },
+		{ "team_score", l_match_team_score },
 		{ NULL, NULL }
 	};
 	static luaL_Reg const bots_lib[] = {
 		{ "wanted_count", l_bots_wanted_count },
+		{ "skill", l_bots_skill },
+		{ "teams", l_bots_teams },
+		{ "count", l_bots_count },
 		{ "is_bot", l_bots_is_bot },
+		{ NULL, NULL }
+	};
+	static luaL_Reg const server_lib[] = {
+		{ "command", l_server_command },
+		{ NULL, NULL }
+	};
+	static luaL_Reg const object_methods[] = {
+		{ "valid", l_obj_valid },
+		{ "id", l_obj_id },
+		{ "tag", l_obj_tag },
+		{ "type", l_obj_type },
+		{ "pos", l_obj_pos },
+		{ "set_pos", l_obj_set_pos },
+		{ "vel", l_obj_vel },
+		{ "set_vel", l_obj_set_vel },
+		{ "health", l_obj_health },
+		{ "shields", l_obj_shields },
+		{ "set_health", l_obj_set_health },
+		{ "set_shields", l_obj_set_shields },
+		{ "owner", l_obj_owner },
+		{ "delete", l_obj_delete },
 		{ NULL, NULL }
 	};
 	static luaL_Reg const storage_lib[] = {
@@ -2057,11 +2561,22 @@ static void studio_lua_register_api(lua_State *L)
 	lua_pushcfunction(L, l_player_eq); lua_setfield(L, -2, "__eq");
 	lua_pop(L, 1);
 
+	luaL_newmetatable(L, "StudioObjectMethods");
+	luaL_setfuncs(L, object_methods, 0);
+	lua_pop(L, 1);
+
+	luaL_newmetatable(L, "StudioObject");
+	lua_pushcfunction(L, l_obj_index); lua_setfield(L, -2, "__index");
+	lua_pushcfunction(L, l_obj_tostring); lua_setfield(L, -2, "__tostring");
+	lua_pushcfunction(L, l_obj_eq); lua_setfield(L, -2, "__eq");
+	lua_pop(L, 1);
+
 	luaL_newlib(L, studio_lib); lua_setglobal(L, "studio");
 	luaL_newlib(L, world_lib); lua_setglobal(L, "world");
 	luaL_newlib(L, map_lib); lua_setglobal(L, "map");
 	luaL_newlib(L, match_lib); lua_setglobal(L, "match");
 	luaL_newlib(L, bots_lib); lua_setglobal(L, "bots");
+	luaL_newlib(L, server_lib); lua_setglobal(L, "server");
 	luaL_newlib(L, storage_lib); lua_setglobal(L, "storage");
 
 	lua_getglobal(L, "match");
@@ -2102,18 +2617,58 @@ void studio_lua_stop(void)
 		g_lua.ref_player_data[i] = LUA_NOREF;
 }
 
+static boolean studio_lua_run_chunk(lua_State *L, char const *src, size_t len, char const *name)
+{
+	if (!src || !src[0] || len == 0)
+		return TRUE;
+	if (luaL_loadbuffer(L, src, len, name) != LUA_OK)
+	{
+		studio_lua_report_error("syntax", lua_tostring(L, -1));
+		lua_pop(L, 1);
+		return FALSE;
+	}
+	if (studio_lua_pcall_guarded(L, 0, 0, name) != LUA_OK)
+		return FALSE;
+	/* Invoke per-script SAPP OnScriptLoad() cleanly without leaking into subsequent global scripts. */
+	lua_getglobal(L, "OnScriptLoad");
+	if (lua_isfunction(L, -1))
+		studio_lua_pcall_guarded(L, 0, 0, "OnScriptLoad");
+	else
+		lua_pop(L, 1);
+	lua_pushnil(L);
+	lua_setglobal(L, "OnScriptLoad");
+	return TRUE;
+}
+
 boolean studio_lua_start(struct studio_gametype_def const *def)
 {
 	lua_State *L;
 	int i;
+	int global_count = studio_runtime_global_script_count();
+	boolean has_primary = (def && def->lua_source && def->lua_source[0]);
+	boolean need_sapp = (def && def->sapp_compat) ||
+		(has_primary && strstr(def->lua_source, "register_callback") != NULL);
+	char const *primary_slug = has_primary ? def->slug : "_global";
+	size_t total_bytes = has_primary ? def->lua_length : 0;
 
 	studio_lua_stop();
-	if (!def || !def->lua_source || !def->lua_source[0])
+	if (!has_primary && global_count <= 0)
 		return FALSE;
 	if (!config_boolean("server.lua_scripts"))
 	{
-		platform_log("studio_lua: '%s' skipped (disabled by server.lua_scripts = false)", def->slug);
+		platform_log("studio_lua: '%s' skipped (disabled by server.lua_scripts = false)", primary_slug);
 		return FALSE;
+	}
+
+	for (i = 0; i < global_count; i++)
+	{
+		struct studio_global_script const *gs = studio_runtime_global_script_get(i);
+		if (gs && gs->lua_source)
+		{
+			total_bytes += gs->lua_length;
+			if (!need_sapp && strstr(gs->lua_source, "register_callback") != NULL)
+				need_sapp = TRUE;
+		}
 	}
 
 	L = lua_newstate(studio_lua_alloc, NULL);
@@ -2123,7 +2678,7 @@ boolean studio_lua_start(struct studio_gametype_def const *def)
 		return FALSE;
 	}
 	g_lua.L = L;
-	snprintf(g_lua.active_slug, sizeof(g_lua.active_slug), "%s", def->slug);
+	snprintf(g_lua.active_slug, sizeof(g_lua.active_slug), "%s", primary_slug);
 	for (i = 0; i < HALO_PORT_MAXIMUM_NETWORK_PLAYERS; i++)
 		g_lua.ref_player_data[i] = LUA_NOREF;
 
@@ -2150,7 +2705,7 @@ boolean studio_lua_start(struct studio_gametype_def const *def)
 		return FALSE;
 	}
 
-	if (def->sapp_compat || strstr(def->lua_source, "register_callback") != NULL)
+	if (need_sapp)
 	{
 		if (luaL_loadbuffer(L, STUDIO_LUA_PRELUDE_SAPP, strlen(STUDIO_LUA_PRELUDE_SAPP), "=sapp_compat") != LUA_OK ||
 			studio_lua_pcall_guarded(L, 0, 0, "prelude_sapp") != LUA_OK)
@@ -2166,30 +2721,24 @@ boolean studio_lua_start(struct studio_gametype_def const *def)
 	g_lua.ref_dispatch = luaL_ref(L, LUA_REGISTRYINDEX);
 	lua_pop(L, 1);
 
-	/* Load and run user gametype Lua script */
-	if (luaL_loadbuffer(L, def->lua_source, def->lua_length, def->slug) != LUA_OK)
-	{
-		studio_lua_report_error("syntax", lua_tostring(L, -1));
-		lua_pop(L, 1);
-		studio_lua_stop();
-		return FALSE;
-	}
-	if (studio_lua_pcall_guarded(L, 0, 0, def->slug) != LUA_OK)
+	if (has_primary && !studio_lua_run_chunk(L, def->lua_source, def->lua_length, def->slug))
 	{
 		studio_lua_stop();
 		return FALSE;
 	}
-
-	/* If SAPP script defines OnScriptLoad(), call it cleanly */
-	lua_getglobal(L, "OnScriptLoad");
-	if (lua_isfunction(L, -1))
-		studio_lua_pcall_guarded(L, 0, 0, "OnScriptLoad");
-	else
-		lua_pop(L, 1);
+	for (i = 0; i < global_count; i++)
+	{
+		struct studio_global_script const *gs = studio_runtime_global_script_get(i);
+		if (gs && gs->lua_source && !studio_lua_run_chunk(L, gs->lua_source, gs->lua_length, gs->name))
+		{
+			studio_lua_stop();
+			return FALSE;
+		}
+	}
 
 	g_lua.active = TRUE;
-	platform_log("studio_lua: loaded '%s' (%u bytes, mem=%u bytes)",
-		def->slug, (unsigned)def->lua_length, (unsigned)g_lua.mem_used);
+	platform_log("studio_lua: loaded '%s' (+%d global, %u bytes, mem=%u bytes)",
+		primary_slug, global_count, (unsigned)total_bytes, (unsigned)g_lua.mem_used);
 	return TRUE;
 }
 
@@ -2430,6 +2979,11 @@ boolean studio_lua_on_lethal_damage(long attacker_player_index, long victim_play
 	return allow;
 }
 
+static boolean studio_lua_can_dispatch(void)
+{
+	return studio_lua_is_active() && g_lua.call_depth < 4;
+}
+
 void studio_lua_on_weapon_fire(long player_index, long weapon_def_index)
 {
 	char const *tn;
@@ -2441,4 +2995,185 @@ void studio_lua_on_weapon_fire(long player_index, long weapon_def_index)
 	studio_push_player(g_lua.L, player_index);
 	lua_pushstring(g_lua.L, tn ? tn : "");
 	studio_lua_pcall_guarded(g_lua.L, 3, 0, "weapon_fire");
+}
+
+boolean studio_lua_on_vehicle_enter(long player_index, long vehicle_object_index, short seat_index)
+{
+	boolean allow = TRUE;
+
+	if (!studio_lua_can_dispatch())
+		return TRUE;
+	studio_lua_push_dispatch("vehicle_enter");
+	studio_push_player(g_lua.L, player_index);
+	studio_push_object(g_lua.L, vehicle_object_index);
+	lua_pushinteger(g_lua.L, (lua_Integer)seat_index);
+	if (studio_lua_pcall_guarded(g_lua.L, 4, 1, "vehicle_enter") == LUA_OK)
+	{
+		if (lua_isboolean(g_lua.L, -1))
+			allow = lua_toboolean(g_lua.L, -1) != 0;
+		lua_pop(g_lua.L, 1);
+	}
+	return allow;
+}
+
+void studio_lua_on_vehicle_exit(long player_index, long vehicle_object_index, short seat_index)
+{
+	if (!studio_lua_can_dispatch())
+		return;
+	studio_lua_push_dispatch("vehicle_exit");
+	studio_push_player(g_lua.L, player_index);
+	studio_push_object(g_lua.L, vehicle_object_index);
+	lua_pushinteger(g_lua.L, (lua_Integer)seat_index);
+	studio_lua_pcall_guarded(g_lua.L, 4, 0, "vehicle_exit");
+}
+
+void studio_lua_on_weapon_pickup(long player_index, long weapon_object_index, short slot_index)
+{
+	if (!studio_lua_can_dispatch())
+		return;
+	studio_lua_push_dispatch("weapon_pickup");
+	studio_push_player(g_lua.L, player_index);
+	studio_push_object(g_lua.L, weapon_object_index);
+	lua_pushinteger(g_lua.L, (lua_Integer)slot_index);
+	studio_lua_pcall_guarded(g_lua.L, 4, 0, "weapon_pickup");
+}
+
+void studio_lua_on_weapon_drop(long player_index, long weapon_object_index)
+{
+	if (!studio_lua_can_dispatch())
+		return;
+	studio_lua_push_dispatch("weapon_drop");
+	studio_push_player(g_lua.L, player_index);
+	studio_push_object(g_lua.L, weapon_object_index);
+	studio_lua_pcall_guarded(g_lua.L, 3, 0, "weapon_drop");
+}
+
+void studio_lua_on_weapon_reload(long player_index, long weapon_object_index, short magazine_index)
+{
+	if (!studio_lua_can_dispatch())
+		return;
+	studio_lua_push_dispatch("weapon_reload");
+	studio_push_player(g_lua.L, player_index);
+	studio_push_object(g_lua.L, weapon_object_index);
+	lua_pushinteger(g_lua.L, (lua_Integer)magazine_index);
+	studio_lua_pcall_guarded(g_lua.L, 4, 0, "weapon_reload");
+}
+
+void studio_lua_on_grenade_throw(long player_index, short grenade_type)
+{
+	if (!studio_lua_can_dispatch())
+		return;
+	studio_lua_push_dispatch("grenade_throw");
+	studio_push_player(g_lua.L, player_index);
+	lua_pushinteger(g_lua.L, (lua_Integer)grenade_type);
+	studio_lua_pcall_guarded(g_lua.L, 3, 0, "grenade_throw");
+}
+
+void studio_lua_on_projectile_impact(long owner_player_index, long proj_def_index,
+	real_point3d const *impact_point, long hit_object_index)
+{
+	char const *tn;
+
+	if (!studio_lua_can_dispatch() || !impact_point)
+		return;
+	tn = proj_def_index != NONE ? tag_get_name(proj_def_index) : "";
+	studio_lua_push_dispatch("projectile_impact");
+	if (owner_player_index != NONE) studio_push_player(g_lua.L, owner_player_index);
+	else lua_pushnil(g_lua.L);
+	lua_pushstring(g_lua.L, tn ? tn : "");
+	lua_pushnumber(g_lua.L, (lua_Number)impact_point->x);
+	lua_pushnumber(g_lua.L, (lua_Number)impact_point->y);
+	lua_pushnumber(g_lua.L, (lua_Number)impact_point->z);
+	studio_push_object(g_lua.L, hit_object_index);
+	studio_lua_pcall_guarded(g_lua.L, 7, 0, "projectile_impact");
+}
+
+void studio_lua_on_flag_pickup(long player_index, long team_index)
+{
+	if (!studio_lua_can_dispatch())
+		return;
+	studio_lua_push_dispatch("flag_pickup");
+	studio_push_player(g_lua.L, player_index);
+	lua_pushinteger(g_lua.L, (lua_Integer)team_index);
+	studio_lua_pcall_guarded(g_lua.L, 3, 0, "flag_pickup");
+}
+
+void studio_lua_on_flag_score(long player_index, long team_index)
+{
+	if (!studio_lua_can_dispatch())
+		return;
+	studio_lua_push_dispatch("flag_score");
+	studio_push_player(g_lua.L, player_index);
+	lua_pushinteger(g_lua.L, (lua_Integer)team_index);
+	studio_lua_pcall_guarded(g_lua.L, 3, 0, "flag_score");
+}
+
+void studio_lua_on_flag_return(long player_index, long team_index)
+{
+	if (!studio_lua_can_dispatch())
+		return;
+	studio_lua_push_dispatch("flag_return");
+	if (player_index != NONE) studio_push_player(g_lua.L, player_index);
+	else lua_pushnil(g_lua.L);
+	lua_pushinteger(g_lua.L, (lua_Integer)team_index);
+	studio_lua_pcall_guarded(g_lua.L, 3, 0, "flag_return");
+}
+
+void studio_lua_on_oddball_pickup(long player_index, long ball_object_index)
+{
+	if (!studio_lua_can_dispatch())
+		return;
+	studio_lua_push_dispatch("oddball_pickup");
+	studio_push_player(g_lua.L, player_index);
+	studio_push_object(g_lua.L, ball_object_index);
+	studio_lua_pcall_guarded(g_lua.L, 3, 0, "oddball_pickup");
+}
+
+void studio_lua_on_oddball_drop(long player_index, long ball_object_index)
+{
+	if (!studio_lua_can_dispatch())
+		return;
+	studio_lua_push_dispatch("oddball_drop");
+	studio_push_player(g_lua.L, player_index);
+	studio_push_object(g_lua.L, ball_object_index);
+	studio_lua_pcall_guarded(g_lua.L, 3, 0, "oddball_drop");
+}
+
+void studio_lua_on_hill_enter(long player_index)
+{
+	if (!studio_lua_can_dispatch())
+		return;
+	studio_lua_push_dispatch("hill_enter");
+	studio_push_player(g_lua.L, player_index);
+	studio_lua_pcall_guarded(g_lua.L, 2, 0, "hill_enter");
+}
+
+void studio_lua_on_hill_exit(long player_index)
+{
+	if (!studio_lua_can_dispatch())
+		return;
+	studio_lua_push_dispatch("hill_exit");
+	studio_push_player(g_lua.L, player_index);
+	studio_lua_pcall_guarded(g_lua.L, 2, 0, "hill_exit");
+}
+
+void studio_lua_on_race_lap(long player_index, short lap_count)
+{
+	if (!studio_lua_can_dispatch())
+		return;
+	studio_lua_push_dispatch("race_lap");
+	studio_push_player(g_lua.L, player_index);
+	lua_pushinteger(g_lua.L, (lua_Integer)lap_count);
+	studio_lua_pcall_guarded(g_lua.L, 3, 0, "race_lap");
+}
+
+void studio_lua_on_team_change(long player_index, long old_team, long new_team)
+{
+	if (!studio_lua_can_dispatch())
+		return;
+	studio_lua_push_dispatch("player_team_change");
+	studio_push_player(g_lua.L, player_index);
+	lua_pushinteger(g_lua.L, (lua_Integer)old_team);
+	lua_pushinteger(g_lua.L, (lua_Integer)new_team);
+	studio_lua_pcall_guarded(g_lua.L, 4, 0, "player_team_change");
 }

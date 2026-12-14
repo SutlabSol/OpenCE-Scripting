@@ -683,6 +683,7 @@ the setting for one start of the game. It has priority over the file.
 | `server.lua_scripts` | `true` | `HALO_SERVER_LUA_SCRIPTS` | `true`: run sandboxed Lua 5.4 scripts embedded in `gametypes/*.toml` Studio files on the match host or dedicated server. `false`: disable Studio Lua VMs. |
 | `server.lua_allow_script_file` | `false` | `HALO_SERVER_LUA_SCRIPT_FILE` | `true`: allow `[studio].script_file` and `[script].file` to load relative `.lua` files under `gametypes/`. `false`: permit inline `[script].lua` blocks only. |
 | `server.lua_allow_storage` | `true` | `HALO_SERVER_LUA_STORAGE` | `true`: allow Studio Lua gametypes to persist namespaced key/value entries through `storage.get` and `storage.set`. |
+| `server.global_scripts` | `""` | `HALO_SERVER_GLOBAL_SCRIPTS` | Comma-separated relative `.lua` paths inside `gametypes/` (up to 8) loaded globally across matches alongside the active gametype or vanilla base modes. |
 | `server.lobby_seconds` | `15` | `HALO_SERVER_LOBBY_SECONDS` | The seconds the lobby counts down once `server.min_players` are in (0 to 300; `0`: the game starts at once). A player's START NOW takes five seconds off it. |
 | `server.postgame_seconds` | `12` | `HALO_SERVER_POSTGAME_SECONDS` | The seconds the scores show after a game (0 to 300). |
 | `server.empty_seconds` | `30` | `HALO_SERVER_EMPTY_SECONDS` | The seconds a game with nobody in it goes on before it ends. `0`: it does not end. A game whose last player leaves ends at once, as the game ends it. |

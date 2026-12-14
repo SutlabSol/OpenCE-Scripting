@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Taking hits builds your Knockback % meter instead of standard death — high % launches fighters off the map!"
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

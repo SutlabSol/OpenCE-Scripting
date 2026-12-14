@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Full Active Camo Ninjas with Snipers & deadly Melee! Firing breaks cloak & pings your location; press [Q] to drop a decoy + blink."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

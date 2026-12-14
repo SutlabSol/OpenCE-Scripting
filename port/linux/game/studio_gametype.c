@@ -43,6 +43,7 @@ sync presentation/entities over Msg 108/109 (network_studio_fx.c).
 #include "studio_gametype.h"
 #include "studio_lua.h"
 
+#include "../src/port_config.h"
 #include "../src/studio_runtime.h"
 
 #include <ctype.h>
@@ -90,11 +91,15 @@ struct studio_player_traits
 	real prev_age;
 	boolean has_prev_weapon;
 	long last_melee_tick;
+	long prev_team;
+	boolean has_prev_team;
+	boolean in_hill;
 };
 
 static struct
 {
 	boolean active;
+	boolean global_only;
 	short active_slot;
 	long reentrancy;
 	boolean equipping;
@@ -838,6 +843,7 @@ static void studio_reset_player_traits(short slot)
 	studio.players[slot].prev_zoom_level = NONE;
 	studio.players[slot].prev_weapon_index = NONE;
 	studio.players[slot].last_melee_tick = -1000L;
+	studio.players[slot].prev_team = NONE;
 }
 
 static void studio_reset_runtime_mutators(void)
@@ -860,14 +866,25 @@ long studio_gametype_reload(char *summary, long summary_size)
 
 	if (studio.active && !network_game_distributed_client())
 	{
-		int next_slot = studio_runtime_find_by_slug(studio.active_slug);
+		int next_slot = studio.global_only ? NONE : studio_runtime_find_by_slug(studio.active_slug);
 		struct studio_gametype_def const *d = next_slot >= 0 ? studio_runtime_get(next_slot) : NULL;
+		boolean has_globals = studio_runtime_global_script_count() > 0;
 
-		if (d)
+		if (d || (studio.global_only && has_globals))
 		{
 			studio_lua_stop();
-			snprintf(studio.active_slug, sizeof(studio.active_slug), "%s", d->slug);
-			studio.active_slot = (short)next_slot;
+			if (d)
+			{
+				snprintf(studio.active_slug, sizeof(studio.active_slug), "%s", d->slug);
+				studio.active_slot = (short)next_slot;
+				studio.global_only = FALSE;
+			}
+			else
+			{
+				snprintf(studio.active_slug, sizeof(studio.active_slug), "_global");
+				studio.active_slot = NONE;
+				studio.global_only = TRUE;
+			}
 			studio_reset_runtime_mutators();
 			network_studio_fx_set_active(TRUE);
 			if (studio_lua_start(d))
@@ -902,7 +919,7 @@ static boolean studio_initialize_for_new_map(void)
 	for (i = 0; i < HALO_PORT_MAXIMUM_NETWORK_PLAYERS; i++)
 		studio_reset_player_traits((short)i);
 
-	d = studio_runtime_get(studio.active_slot);
+	d = studio.active_slot >= 0 ? studio_runtime_get(studio.active_slot) : NULL;
 	network_studio_fx_set_filters(NULL, NULL);
 	network_studio_fx_initialize_for_new_map();
 
@@ -911,17 +928,26 @@ static boolean studio_initialize_for_new_map(void)
 	{
 		snprintf(studio.active_slug, sizeof(studio.active_slug), "%s", d->slug);
 		studio.active = TRUE;
+		studio.global_only = FALSE;
 		if (!network_game_distributed_client())
 			lua_ready = studio_lua_start(d);
+	}
+	else if (studio.global_only && studio_runtime_global_script_count() > 0)
+	{
+		snprintf(studio.active_slug, sizeof(studio.active_slug), "_global");
+		studio.active = TRUE;
+		if (!network_game_distributed_client())
+			lua_ready = studio_lua_start(NULL);
 	}
 
 	if (studio.base_engine.initialize_for_new_map)
 		ok = studio.base_engine.initialize_for_new_map();
 
-	if (!ok || !d)
+	if (!ok || (!d && !studio.global_only))
 	{
 		studio_lua_stop();
 		studio.active = FALSE;
+		studio.global_only = FALSE;
 		network_studio_fx_set_active(FALSE);
 		return ok;
 	}
@@ -975,7 +1001,20 @@ static void studio_update(void)
 		if (!studio.players[slot].joined)
 		{
 			studio.players[slot].joined = TRUE;
+			studio.players[slot].prev_team = player->team_index;
+			studio.players[slot].has_prev_team = TRUE;
 			studio_lua_on_player_join(it.datum_index);
+		}
+		else if (!studio.players[slot].has_prev_team)
+		{
+			studio.players[slot].prev_team = player->team_index;
+			studio.players[slot].has_prev_team = TRUE;
+		}
+		else if (studio.players[slot].prev_team != player->team_index)
+		{
+			long old_team = studio.players[slot].prev_team;
+			studio.players[slot].prev_team = player->team_index;
+			studio_lua_on_team_change(it.datum_index, old_team, player->team_index);
 		}
 
 		if (player->unit_index == NONE || (unit = unit_try_and_get(player->unit_index)) == NULL ||
@@ -1131,11 +1170,21 @@ struct game_engine *studio_gametype_engine_get(struct game_engine *base_engine)
 	slot = studio_gametype_options_slot(game_variant_options_get());
 	if (slot == NONE)
 	{
+		if (!config_boolean("server.lua_scripts") || studio_runtime_global_script_count() <= 0)
+		{
+			studio.active_slot = NONE;
+			studio.global_only = FALSE;
+			studio.active = FALSE;
+			return base_engine;
+		}
 		studio.active_slot = NONE;
-		studio.active = FALSE;
-		return base_engine;
+		studio.global_only = TRUE;
 	}
-	studio.active_slot = slot;
+	else
+	{
+		studio.active_slot = slot;
+		studio.global_only = FALSE;
+	}
 	studio.base_engine = *base_engine;
 	studio.engine = *base_engine;
 	studio.engine.initialize_for_new_map = studio_initialize_for_new_map;
@@ -1349,4 +1398,173 @@ long studio_gametype_remap_vehicle(long definition_index)
 long studio_gametype_remap_equipment(long definition_index)
 {
 	return studio_remap_lookup(definition_index, "equipment", "equipment");
+}
+
+/* ---------- Host gameplay event bridges ---------- */
+
+static long studio_unit_player_index(long unit_index)
+{
+	struct unit_datum *unit;
+
+	if (unit_index == NONE)
+		return NONE;
+	unit = unit_try_and_get(unit_index);
+	if (!unit)
+		return NONE;
+	return unit->unit.player_index;
+}
+
+unsigned char studio_gametype_allow_vehicle_enter(long unit_index, long target_unit_index, short seat_index)
+{
+	long player_index;
+	short slot;
+
+	if (!studio.active || network_game_distributed_client())
+		return TRUE;
+	player_index = studio_unit_player_index(unit_index);
+	if (player_index == NONE)
+		return TRUE;
+	slot = studio_host_slot_from_player(player_index);
+	if (slot != NONE && !studio.players[slot].allow_vehicles)
+		return FALSE;
+	return studio_lua_on_vehicle_enter(player_index, target_unit_index, seat_index) ? TRUE : FALSE;
+}
+
+void studio_gametype_on_vehicle_exit(long unit_index, long target_unit_index, short seat_index)
+{
+	long player_index;
+
+	if (!studio.active || network_game_distributed_client())
+		return;
+	player_index = studio_unit_player_index(unit_index);
+	if (player_index != NONE)
+		studio_lua_on_vehicle_exit(player_index, target_unit_index, seat_index);
+}
+
+void studio_gametype_on_weapon_pickup(long unit_index, long weapon_index, short slot_index)
+{
+	long player_index;
+
+	if (!studio.active || studio.equipping || network_game_distributed_client())
+		return;
+	player_index = studio_unit_player_index(unit_index);
+	if (player_index != NONE)
+		studio_lua_on_weapon_pickup(player_index, weapon_index, slot_index);
+}
+
+void studio_gametype_on_weapon_drop(long unit_index, long weapon_index)
+{
+	long player_index;
+
+	if (!studio.active || studio.equipping || network_game_distributed_client())
+		return;
+	player_index = studio_unit_player_index(unit_index);
+	if (player_index != NONE)
+		studio_lua_on_weapon_drop(player_index, weapon_index);
+}
+
+void studio_gametype_on_weapon_reload(long weapon_index, short magazine_index)
+{
+	struct weapon_datum *weapon;
+	long player_index;
+
+	if (!studio.active || network_game_distributed_client() || weapon_index == NONE)
+		return;
+	weapon = weapon_try_and_get(weapon_index);
+	if (!weapon || weapon->object.parent_object_index == NONE)
+		return;
+	player_index = studio_unit_player_index(weapon->object.parent_object_index);
+	if (player_index != NONE)
+		studio_lua_on_weapon_reload(player_index, weapon_index, magazine_index);
+}
+
+void studio_gametype_on_grenade_throw(long unit_index, short grenade_type)
+{
+	long player_index;
+
+	if (!studio.active || network_game_distributed_client())
+		return;
+	player_index = studio_unit_player_index(unit_index);
+	if (player_index != NONE)
+		studio_lua_on_grenade_throw(player_index, grenade_type);
+}
+
+void studio_gametype_on_projectile_impact(long projectile_index, union real_point3d const *impact_point, long hit_object_index)
+{
+	struct object_datum *proj;
+
+	if (!studio.active || network_game_distributed_client() || projectile_index == NONE || !impact_point)
+		return;
+	proj = object_try_and_get(projectile_index);
+	if (!proj)
+		return;
+	studio_lua_on_projectile_impact(proj->object.owner_player_index, proj->definition_index,
+		impact_point, hit_object_index);
+}
+
+void studio_gametype_on_flag_pickup(long player_index, long team_index)
+{
+	if (!studio.active || network_game_distributed_client())
+		return;
+	studio_lua_on_flag_pickup(player_index, team_index);
+}
+
+void studio_gametype_on_flag_score(long player_index, long team_index)
+{
+	if (!studio.active || network_game_distributed_client())
+		return;
+	studio_lua_on_flag_score(player_index, team_index);
+}
+
+void studio_gametype_on_flag_return(long player_index, long team_index)
+{
+	if (!studio.active || network_game_distributed_client())
+		return;
+	studio_lua_on_flag_return(player_index, team_index);
+}
+
+void studio_gametype_on_oddball_pickup(long player_index, long ball_object_index)
+{
+	if (!studio.active || network_game_distributed_client())
+		return;
+	studio_lua_on_oddball_pickup(player_index, ball_object_index);
+}
+
+void studio_gametype_on_oddball_drop(long player_index, long ball_object_index)
+{
+	if (!studio.active || network_game_distributed_client())
+		return;
+	studio_lua_on_oddball_drop(player_index, ball_object_index);
+}
+
+void studio_gametype_on_king_player_hill(long player_index, unsigned char on_hill)
+{
+	short slot;
+	boolean cur;
+
+	if (!studio.active || network_game_distributed_client())
+		return;
+	slot = studio_host_slot_from_player(player_index);
+	if (slot == NONE)
+		return;
+	cur = on_hill ? TRUE : FALSE;
+	if (studio.players[slot].in_hill == cur)
+		return;
+	studio.players[slot].in_hill = cur;
+	if (cur)
+		studio_lua_on_hill_enter(player_index);
+	else
+		studio_lua_on_hill_exit(player_index);
+}
+
+void studio_gametype_on_race_lap(long player_index)
+{
+	struct player_datum *player;
+
+	if (!studio.active || network_game_distributed_client())
+		return;
+	player = player_try_and_get(player_index);
+	if (!player)
+		return;
+	studio_lua_on_race_lap(player_index, player->statistics.multiplayer_statistics.race_statistics.laps);
 }

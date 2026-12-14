@@ -293,11 +293,14 @@ changed:
   Xbox's value from shaders in alphabetical order), overlays not drawn
   (`block_multitexture_overlays`), the HUD digits' metrics halved and every
   number's digits drawn at half size (`hud_number_scale`), bitmaps' HUD scale
-  flags cleared (`disable_bitmap_hud_scale_flags`), and model shaders'
-  detail after reflection flag flipped (`invert_detail_after_reflection`).
-  Not yet: Halo PC's fixed-function meters (`gearbox_meters`), its
-  transparent chicago multiply, bump attenuation and environment shader
-  types, the old widescreen HUD and embedded Lua.
+  flags cleared (`disable_bitmap_hud_scale_flags`), model shaders'
+  detail after reflection flag flipped (`invert_detail_after_reflection`),
+  transparent chicago double-multiply blend override (`gearbox_chicago_multiply`),
+  bump attenuation (`gearbox_bump_attenuation`, `alternate_bump_attenuation`),
+  and environment `blended_base_specular` shader mapping
+  (`gearbox_shader_environment_types`). Not yet full fixed-function: Halo PC's
+  fixed-function meters (`gearbox_meters`, partially supported for tint & warning
+  placement) and the old widescreen HUD (`old_widescreen_fix`).
 - **Ammo counters.** The loader checks the spacing of paired magazine and
   reserve numbers when their HUD uses high-resolution digits. See the
   [HUD guide](reading/hud_corrections.md#custom-edition-ammo-counters) for the layout rule.
@@ -378,10 +381,12 @@ changed:
   the renderer where each bitmap's pixels arrive and in which order their
   channels are; the renderer samples them with each channel taken from where
   Halo PC keeps it (`port/linux/src/xbox_textures.c`, a texture swizzle,
-  which leaves them compressed). A bitmap also drawn another way (a
-  multipurpose map that is also a base map, say) keeps its channels, since
-  the renderer has one order for each texture, and is logged: 3 in
-  `bloodgulch.map`, all multipurpose maps.
+  which leaves them compressed). A bitmap also drawn another way keeps
+  its raw channels as stored, while model shaders enable per-draw stage-2
+  PC multipurpose channel swizzling (`ce_multipurpose_channels` in
+  `nv2a_psh.c`, emitting `t2 = t2.bgar;`) around multipurpose model passes so
+  shared bitmaps such as `bloodgulch.map`'s 3 multi-use bitmaps sample
+  correctly without mutating the texture on other passes.
 - **Reads.** The renderer write-protects the memory it has made textures of
   and learns of changes from the faults writes take; the kernel fails a read
   into such memory instead. Every read of the map is therefore made into a
@@ -634,8 +639,10 @@ checked against the sample maps.
   and "secondary firing on"** are the Xbox's primary and secondary firing.
 - **Button prompts on replaced icon sheets** show what the map's icon bitmap
   has where the Xbox's buttons are.
-- **Channel orders are per texture**: multipurpose maps and meters also drawn
-  another way keep Halo PC's channels.
+- **Channel orders and per-draw multipurpose swizzle**: HUD meters
+  also drawn another way keep Halo PC's channels per texture, while
+  model shaders apply per-draw stage-2 `bgar` swizzling dynamically around
+  multipurpose draws (`halo_custom_edition_multipurpose`).
 - **Scripts that use what this build does not have**: a call of a function
   this build lacks, or a read of an engine global it lacks, does nothing
   (a constant of its type's harmless value, logged by name:

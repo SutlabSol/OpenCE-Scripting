@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Up to 128-player Hive Outbreak! Multi-Alpha start, Hive Fury speed ramps as Survivors dwindle, and Last-Man Overshield."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

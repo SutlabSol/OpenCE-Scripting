@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { cloneProject, createBlankProject, STARTER_PRESETS } from "../core/presets";
 import type { BaseGametype, GametypeProject, PresetCategory } from "../core/schema";
@@ -34,6 +34,15 @@ export const NewGametypeModal: React.FC<{
   const [query, setQuery] = useState("");
   const [cat, setCat] = useState<"all" | PresetCategory>("all");
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
   const filteredPresets = useMemo(() => {
     const q = query.trim().toLowerCase();
     return STARTER_PRESETS.filter((p) => {
@@ -48,8 +57,14 @@ export const NewGametypeModal: React.FC<{
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="haloce-scanline-box rounded-2xl max-w-4xl w-full max-h-[85vh] overflow-y-auto p-5 space-y-5 shadow-2xl">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="haloce-scanline-box rounded-2xl max-w-4xl w-full max-h-[85vh] overflow-y-auto p-5 space-y-5 shadow-2xl"
+      >
         <div className="flex items-center justify-between pb-3 border-b border-[#2299ff]/50">
           <div>
             <h2 className="haloce-font-title text-2xl leading-none">Create New Gametype</h2>
@@ -151,15 +166,30 @@ export const WhatsNewModal: React.FC<{
   open: boolean;
   onClose: () => void;
 }> = ({ open, onClose }) => {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="haloce-scanline-box rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="haloce-scanline-box rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-5 space-y-4 shadow-2xl"
+      >
         <div className="flex items-center justify-between pb-3 border-b border-[#2299ff]/50">
           <div className="flex items-center gap-3">
             <img
-              src="/assets/icon/opence-icon-256.png"
+              src="./assets/icon/opence-icon-256.png"
               alt="OpenCE Emblem"
               className="w-10 h-10 rounded-lg border border-[#36afff]"
             />

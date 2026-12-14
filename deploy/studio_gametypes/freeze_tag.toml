@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Lethal hits freeze players into ice statues instead of dying! Teammates stand near a frozen ally to thaw them."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

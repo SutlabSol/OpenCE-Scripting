@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Box, Compass, Copy, Eye, FlipHorizontal2, Plus, Trash2 } from "lucide-react";
 import {
   STOCK_EQUIPMENT,
@@ -7,7 +7,7 @@ import {
   STOCK_WEAPONS,
   ZONE_ANCHOR_OPTIONS,
 } from "../core/catalog";
-import { propHuntEligibleScenery } from "../core/linter";
+import { propHuntEligibleScenery, STUDIO_CAPS } from "../core/linter";
 import { STOCK_MAP_SCHEMATICS } from "../core/stockMaps";
 import type {
   ForgePropPlacement,
@@ -42,6 +42,18 @@ export const RemapsZonesPanel: React.FC<Props> = ({
   const activeZone = project.zones.find((z) => z.id === selectedZoneId) ?? project.zones[0] ?? null;
   const activeForge =
     project.forgeProps.find((f) => f.id === selectedForgeId) ?? project.forgeProps[0] ?? null;
+
+  useEffect(() => {
+    if (!project.zones.some((z) => z.id === selectedZoneId)) {
+      setSelectedZoneId(project.zones[0]?.id ?? "");
+    }
+  }, [project.zones, selectedZoneId]);
+
+  useEffect(() => {
+    if (!project.forgeProps.some((f) => f.id === selectedForgeId)) {
+      setSelectedForgeId(project.forgeProps[0]?.id ?? "");
+    }
+  }, [project.forgeProps, selectedForgeId]);
   const effectiveRadarMap = inspectedMap ?? STOCK_MAP_SCHEMATICS[schematicSlug] ?? null;
   const activeOutlinePath = !inspectedMap ? STOCK_MAP_SCHEMATICS[schematicSlug]?.outlineSvgPath : undefined;
 
@@ -65,8 +77,9 @@ export const RemapsZonesPanel: React.FC<Props> = ({
   };
 
   const addRemap = () => {
+    if (project.remaps.length >= STUDIO_CAPS.remaps) return;
     const next: MapRemapRule = {
-      id: `rm_${Date.now()}`,
+      id: `rm_${Date.now()}_${project.remaps.length + 1}`,
       category: "weapon",
       fromTag: "assault_rifle",
       toTag: "shotgun",
@@ -82,7 +95,10 @@ export const RemapsZonesPanel: React.FC<Props> = ({
   };
 
   const addZone = () => {
-    const idx = project.zones.length + 1;
+    if (project.zones.length >= STUDIO_CAPS.zones) return;
+    const existing = new Set(project.zones.map((z) => z.id));
+    let idx = project.zones.length + 1;
+    while (existing.has(`zone_${idx}`)) idx++;
     const next: ZoneDefinition = {
       id: `zone_${idx}`,
       name: `Zone ${idx}`,
@@ -313,10 +329,11 @@ export const RemapsZonesPanel: React.FC<Props> = ({
           <button
             type="button"
             onClick={addRemap}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2896FF] text-white hover:bg-[#1e7ee0]"
+            disabled={project.remaps.length >= STUDIO_CAPS.remaps}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2896FF] text-white hover:bg-[#1e7ee0] disabled:opacity-40"
           >
             <Plus className="w-3.5 h-3.5" />
-            Add Remap
+            Add Remap ({project.remaps.length}/{STUDIO_CAPS.remaps})
           </button>
         </div>
 
@@ -335,9 +352,15 @@ export const RemapsZonesPanel: React.FC<Props> = ({
                 >
                   <select
                     value={rm.category}
-                    onChange={(e) =>
-                      updateRemap(rm.id, { category: e.target.value as MapRemapRule["category"] })
-                    }
+                    onChange={(e) => {
+                      const nextCat = e.target.value as MapRemapRule["category"];
+                      const opts = choicesForCategory(nextCat);
+                      updateRemap(rm.id, {
+                        category: nextCat,
+                        fromTag: opts[0]?.id ?? "",
+                        toTag: opts[1]?.id ?? opts[0]?.id ?? "",
+                      });
+                    }}
                     className="sm:col-span-2 bg-[#111827] border border-[#223452] rounded px-2 py-1.5 text-white"
                   >
                     <option value="weapon">Weapon</option>
@@ -419,10 +442,11 @@ export const RemapsZonesPanel: React.FC<Props> = ({
             <button
               type="button"
               onClick={addZone}
-              className="haloce-pill-focused px-3 py-1 text-xs font-extrabold inline-flex items-center gap-1"
+              disabled={project.zones.length >= STUDIO_CAPS.zones}
+              className="haloce-pill-focused px-3 py-1 text-xs font-extrabold inline-flex items-center gap-1 disabled:opacity-40"
             >
               <Plus className="w-3.5 h-3.5" />
-              Add Zone
+              Add Zone ({project.zones.length}/{STUDIO_CAPS.zones})
             </button>
           </div>
         </div>

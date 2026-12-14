@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { STOCK_WEAPONS } from "../core/catalog";
+import { STUDIO_CAPS } from "../core/linter";
 import { defaultRole } from "../core/presets";
 import type { GametypeProject, InspectedMapTags, RoleAssignmentMode, RoleDefinition } from "../core/schema";
 
@@ -23,7 +24,10 @@ export const RolesPanel: React.FC<Props> = ({ project, inspectedMap, onChange })
   };
 
   const addRole = () => {
-    const idx = project.roles.length + 1;
+    if (project.roles.length >= STUDIO_CAPS.roles) return;
+    const existing = new Set(project.roles.map((r) => r.id));
+    let idx = project.roles.length + 1;
+    while (existing.has(`role_${idx}`)) idx++;
     const newId = `role_${idx}`;
     const next = defaultRole({
       id: newId,
@@ -41,7 +45,11 @@ export const RolesPanel: React.FC<Props> = ({ project, inspectedMap, onChange })
     if (!remaining.some((r) => r.isDefault) && remaining[0]) {
       remaining[0] = { ...remaining[0], isDefault: true };
     }
-    onChange((p) => ({ ...p, roles: remaining }));
+    onChange((p) => ({
+      ...p,
+      roles: remaining,
+      juggernautRole: p.juggernautRole === id ? "" : p.juggernautRole,
+    }));
     if (selectedRoleId === id && remaining[0]) setSelectedRoleId(remaining[0].id);
   };
 
@@ -111,10 +119,11 @@ export const RolesPanel: React.FC<Props> = ({ project, inspectedMap, onChange })
             <button
               type="button"
               onClick={addRole}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2896FF] text-white hover:bg-[#1e7ee0]"
+              disabled={project.roles.length >= STUDIO_CAPS.roles}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2896FF] text-white hover:bg-[#1e7ee0] disabled:opacity-40"
             >
               <Plus className="w-3.5 h-3.5" />
-              Add Role
+              Add Role ({project.roles.length}/{STUDIO_CAPS.roles})
             </button>
           </div>
         </div>

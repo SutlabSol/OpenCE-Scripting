@@ -44,7 +44,6 @@ multi_hill = 3
 [studio]
 description = "Moving King of the Hill where a global Chaos Mutator shuffles every 30s (Mini Spartans, Moon Gravity, Vampirism, Titans)!"
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

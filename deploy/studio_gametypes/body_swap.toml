@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Every kill (or [Zoom] Swap tag) swaps your position & weapon with your target, plus Musical Chairs shuffles every 25s!"
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

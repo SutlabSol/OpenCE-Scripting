@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Shrinking Battle Royale circle centered on map_center with supply drops, 3D navpoints, and HUD storm radar."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

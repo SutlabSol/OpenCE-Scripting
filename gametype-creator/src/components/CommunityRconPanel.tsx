@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Copy, FolderOpen, Globe, HardDrive, RefreshCw, Send, Trash2, UploadCloud } from "lucide-react";
 import {
+  copyTextToClipboard,
   deleteInstalledGametype,
   inspectMapFile,
   listInstalledGametypes,
@@ -9,7 +10,13 @@ import {
   saveGametypeBundle,
   type InstalledGametypeEntry,
 } from "../core/bridge";
-import { buildSubmissionMarkdown, compileToml, normalizeProject, parseTomlToProject } from "../core/compiler";
+import {
+  buildSubmissionMarkdown,
+  compileToml,
+  normalizeProject,
+  parseTomlToProject,
+  sanitizeGametypeSlug,
+} from "../core/compiler";
 import { propHuntEligibleScenery } from "../core/linter";
 import { COMMUNITY_LIBRARY_SEED, cloneProject, type CommunityCatalogEntry } from "../core/presets";
 import type { GametypeProject, InspectedMapTags, PresetCategory } from "../core/schema";
@@ -52,6 +59,7 @@ export const CommunityRconPanel: React.FC<Props> = ({
 
   const [installedList, setInstalledList] = useState<InstalledGametypeEntry[]>([]);
   const [loadingLibrary, setLoadingLibrary] = useState(false);
+  const [confirmDeletePath, setConfirmDeletePath] = useState<string | null>(null);
 
   const [serverUrl, setServerUrl] = useState("http://127.0.0.1:8080");
   const [password, setPassword] = useState("");
@@ -72,6 +80,12 @@ export const CommunityRconPanel: React.FC<Props> = ({
       setLoadingLibrary(false);
     }
   };
+
+  useEffect(() => {
+    if (!confirmDeletePath) return;
+    const t = window.setTimeout(() => setConfirmDeletePath(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirmDeletePath]);
 
   useEffect(() => {
     if (subTab === "installed") {
@@ -112,8 +126,8 @@ export const CommunityRconPanel: React.FC<Props> = ({
     try {
       const res = await readInstalledGametype(item);
       const parsed = parseTomlToProject(res.content);
-      parsed.meta.id = `${parsed.meta.id}_copy`;
-      parsed.meta.name = `${parsed.meta.name}`.slice(0, 9) + "C";
+      parsed.meta.id = `${sanitizeGametypeSlug(parsed.meta.id).slice(0, 53)}_copy`;
+      parsed.meta.name = `${parsed.meta.name.trim().slice(0, 9)} 2`;
       const copyToml = compileToml(parsed);
       await saveGametypeBundle(`${parsed.meta.id}.toml`, copyToml, openCEDir);
       onToast(`Duplicated -> ${parsed.meta.id}.toml`);
@@ -124,6 +138,11 @@ export const CommunityRconPanel: React.FC<Props> = ({
   };
 
   const handleDeleteInstalled = async (item: InstalledGametypeEntry) => {
+    if (confirmDeletePath !== item.path) {
+      setConfirmDeletePath(item.path);
+      return;
+    }
+    setConfirmDeletePath(null);
     try {
       await deleteInstalledGametype(item, openCEDir);
       onToast(`Deleted ${item.filename}`);
@@ -143,10 +162,14 @@ export const CommunityRconPanel: React.FC<Props> = ({
         JSON.stringify({ password })
       );
       appendLog(`[POST /api/login] HTTP ${res.status}: ${res.body}`);
-      const data = JSON.parse(res.body) as { ok?: boolean; token?: string };
-      if (data.token) {
-        setToken(data.token);
-        onToast("Authenticated with OpenCE server!");
+      try {
+        const data = JSON.parse(res.body) as { ok?: boolean; token?: string };
+        if (data.token) {
+          setToken(data.token);
+          onToast("Authenticated with OpenCE server!");
+        }
+      } catch {
+        // Non-JSON error response already logged above
       }
     } catch (err) {
       appendLog(`[error] ${String(err)}`);
@@ -156,7 +179,7 @@ export const CommunityRconPanel: React.FC<Props> = ({
   const handlePushGametype = async () => {
     try {
       const base = serverUrl.replace(/\/+$/, "");
-      const slug = project.meta.id || "custom_mode";
+      const slug = sanitizeGametypeSlug(project.meta.id);
       const res = await rconHttpRequest(
         "PUT",
         `${base}/api/gametypes/${encodeURIComponent(slug)}`,
@@ -259,8 +282,8 @@ export const CommunityRconPanel: React.FC<Props> = ({
               type="button"
               onClick={async () => {
                 const md = buildSubmissionMarkdown(project, compiledToml);
-                await navigator.clipboard.writeText(md);
-                onToast("Copied GitHub Community PR / Issue submission bundle to clipboard!");
+                const ok = await copyTextToClipboard(md);
+                onToast(ok ? "Copied GitHub Community PR / Issue submission bundle to clipboard!" : "Clipboard copy failed.");
               }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-500"
             >
@@ -301,6 +324,7 @@ export const CommunityRconPanel: React.FC<Props> = ({
               <option value="all">All Base Types</option>
               <option value="slayer">Slayer</option>
               <option value="team_slayer">Team Slayer</option>
+              <option value="swat">SWAT</option>
               <option value="ctf">CTF</option>
               <option value="oddball">Oddball</option>
               <option value="king">King</option>
@@ -434,10 +458,15 @@ export const CommunityRconPanel: React.FC<Props> = ({
                         <button
                           type="button"
                           onClick={() => handleDeleteInstalled(item)}
-                          className="p-1.5 rounded bg-[#031024] border border-rose-500/40 text-rose-400 hover:bg-rose-950/60"
-                          title="Delete .toml"
+                          className={`px-1.5 py-1 rounded border inline-flex items-center gap-1 text-[11px] font-bold ${
+                            confirmDeletePath === item.path
+                              ? "bg-rose-600 border-rose-300 text-white"
+                              : "p-1.5 bg-[#031024] border-rose-500/40 text-rose-400 hover:bg-rose-950/60"
+                          }`}
+                          title={confirmDeletePath === item.path ? "Click again to confirm deletion" : "Delete .toml"}
                         >
                           <Trash2 className="w-3 h-3" />
+                          {confirmDeletePath === item.path && <span>Confirm</span>}
                         </button>
                       </div>
                     </div>
@@ -507,6 +536,9 @@ export const CommunityRconPanel: React.FC<Props> = ({
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleLogin();
+                  }}
                   className="w-full bg-[#031024] border border-[#2299ff]/50 rounded px-2.5 py-1.5 font-mono text-white"
                 />
               </label>
@@ -534,6 +566,9 @@ export const CommunityRconPanel: React.FC<Props> = ({
                 type="text"
                 value={rconCommand}
                 onChange={(e) => setRconCommand(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleRunCommand();
+                }}
                 className="flex-1 bg-[#031024] border border-[#2299ff]/50 rounded px-2.5 py-1.5 font-mono text-sky-300"
               />
               <button
@@ -543,6 +578,13 @@ export const CommunityRconPanel: React.FC<Props> = ({
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Run Command
+              </button>
+              <button
+                type="button"
+                onClick={() => setRconLog("[ready] Cleared RCON log.")}
+                className="px-2.5 py-1.5 rounded-lg bg-[#04152e] border border-[#2299ff]/50 text-slate-300 hover:border-white"
+              >
+                Clear Log
               </button>
             </div>
 

@@ -99,8 +99,14 @@ function tomlMultiline(val: string): string {
   return `"""\n${escaped}${escaped.endsWith("\n") ? "" : "\n"}"""`;
 }
 
-function sanitizeTomlIdent(id: string): string {
-  const clean = id.toLowerCase().replace(/[^a-z0-9_]/g, "_");
+export function sanitizeGametypeSlug(id: string): string {
+  const clean = id
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^[_-]+|[_-]+$/g, "")
+    .slice(0, 58);
   return clean || "custom_mode";
 }
 
@@ -136,7 +142,7 @@ export function compileToml(project: GametypeProject): string {
 
   const lines: string[] = [];
   lines.push(`# OpenCE Lua 5.4 Studio Gametype Bundle (Network v44 Compatible)`);
-  lines.push(`# Drop into gametypes/ or push via PUT /api/gametypes/${sanitizeTomlIdent(project.meta.id)}`);
+  lines.push(`# Drop into gametypes/ or push via PUT /api/gametypes/${sanitizeGametypeSlug(project.meta.id)}`);
   lines.push(`base = ${tomlQuote(project.base)}`);
   lines.push(`name = ${tomlQuote(safeName)}`);
   lines.push(``);
@@ -219,7 +225,6 @@ export function compileToml(project: GametypeProject): string {
   lines.push(`[studio]`);
   lines.push(`description = ${tomlQuote(project.meta.description || `${safeName} Lua Studio bundle`)}`);
   lines.push(`author = ${tomlQuote(project.meta.author || "OpenCE Studio")}`);
-  lines.push(`script_mode = ${tomlQuote(project.script.mode)}`);
   lines.push(`sapp_compat = ${project.script.sappCompat}`);
   if (relScript) {
     lines.push(`script_file = ${tomlQuote(relScript)}`);
@@ -260,16 +265,30 @@ function unquoteTomlScalar(raw: string): string | number | boolean {
 export function normalizeProject(parsed: Partial<GametypeProject>): GametypeProject {
   const fallback = createBlankProject((parsed.base || "slayer") as GametypeProject["base"]);
   const univ = { ...fallback.universal, ...(parsed.universal || {}) };
+  univ.scoreToWin = clampInt(univ.scoreToWin, 0, 999);
+  univ.lives = clampInt(univ.lives, 0, 99);
+  univ.respawnTime = clampInt(univ.respawnTime, 0, 300);
+  univ.respawnTimeGrowth = clampInt(univ.respawnTimeGrowth, 0, 300);
+  univ.suicidePenalty = clampInt(univ.suicidePenalty, 0, 300);
+  univ.health = clampInt(univ.health, 25, 400);
   univ.weaponSet = normalizeWeaponSet(univ.weaponSet);
   univ.vehicleSet = normalizeVehicleSet(univ.vehicleSet);
 
   const opts = { ...fallback.options, ...(parsed.options || {}) };
+  opts.timeLimit = clampInt(opts.timeLimit, 0, 1440);
+  opts.friendlyFirePenalty = clampInt(opts.friendlyFirePenalty, 0, 300);
+  opts.vehicleRespawnTime = clampInt(opts.vehicleRespawnTime, 0, 300);
   opts.teamVehicles = normalizeTeamVehicles(opts.teamVehicles);
   opts.primaryWeapon = normalizeLoadoutWeapon(opts.primaryWeapon, "assault_rifle");
   opts.secondaryWeapon = normalizeLoadoutWeapon(opts.secondaryWeapon, "pistol");
 
   const ctfEng = { ...fallback.engine.ctf, ...(parsed.engine?.ctf || {}) };
+  ctfEng.singleFlagTime = clampInt(ctfEng.singleFlagTime, 0, 600);
   ctfEng.pointsPerCapture = clampInt(ctfEng.pointsPerCapture, 5, 100);
+  const kingEng = { ...fallback.engine.king, ...(parsed.engine?.king || {}) };
+  kingEng.multiHill = clampInt(kingEng.multiHill, 1, 5);
+  const oddEng = { ...fallback.engine.oddball, ...(parsed.engine?.oddball || {}) };
+  oddEng.ballSpawnCount = clampInt(oddEng.ballSpawnCount, 1, 16);
 
   return cloneProject({
     ...fallback,
@@ -281,8 +300,8 @@ export function normalizeProject(parsed: Partial<GametypeProject>): GametypeProj
     engine: {
       slayer: { ...fallback.engine.slayer, ...(parsed.engine?.slayer || {}) },
       ctf: ctfEng,
-      king: { ...fallback.engine.king, ...(parsed.engine?.king || {}) },
-      oddball: { ...fallback.engine.oddball, ...(parsed.engine?.oddball || {}) },
+      king: kingEng,
+      oddball: oddEng,
       race: { ...fallback.engine.race, ...(parsed.engine?.race || {}) },
     },
     roles: (parsed.roles ?? fallback.roles).map((r) => ({ ...r, armorColor: normalizeHexColor(r.armorColor) })),
@@ -359,6 +378,14 @@ export function parseTomlToProject(tomlText: string): GametypeProject {
         }
         inlineLua = chunks.join("\n");
       }
+      if (delim === '"""') {
+        inlineLua = inlineLua
+          .replace(/\\"/g, '"')
+          .replace(/\\n/g, "\n")
+          .replace(/\\r/g, "\r")
+          .replace(/\\t/g, "\t")
+          .replace(/\\\\/g, "\\");
+      }
       continue;
     }
 
@@ -371,7 +398,7 @@ export function parseTomlToProject(tomlText: string): GametypeProject {
   const project = createBlankProject(base);
   if (root.name) {
     project.meta.name = String(root.name).slice(0, 11);
-    project.meta.id = sanitizeTomlIdent(project.meta.name);
+    project.meta.id = sanitizeGametypeSlug(project.meta.name);
   }
 
   const u = tables.universal || {};
@@ -471,13 +498,17 @@ export function parseTomlToProject(tomlText: string): GametypeProject {
   const sc = tables.script || {};
   if (sc.file !== undefined && !project.script.scriptFile) project.script.scriptFile = String(sc.file);
 
+  if (!inlineLua && typeof sc.lua === "string") {
+    inlineLua = sc.lua;
+  }
+
   if (inlineLua.trim()) {
     const sm = typeof st.script_mode === "string" ? st.script_mode : "custom";
     project.script.mode = sm === "hybrid" ? "hybrid" : "custom";
     project.script.customLua = inlineLua;
   }
 
-  return project;
+  return normalizeProject(project);
 }
 
 export function encodeShareHash(project: GametypeProject): string {

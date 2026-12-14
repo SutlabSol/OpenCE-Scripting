@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Red Stone Angels move blazingly fast and 1-hit melee — UNLESS any Blue Survivor is looking at them, which freezes them solid!"
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

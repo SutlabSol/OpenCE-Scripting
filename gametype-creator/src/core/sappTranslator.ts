@@ -17,6 +17,8 @@ const OFFSET_HINTS: { hex: string; desc: string; suggestion: string }[] = [
   { hex: "0x208", desc: "Control flags bitmask", suggestion: "use studio.on('input_edge', function(pl, key) ...)" },
   { hex: "0x2f8", desc: "Weapon slots array", suggestion: "use pl:give_weapon(tag) / pl:strip_weapons()" },
   { hex: "0x318", desc: "Active weapon object", suggestion: "use pl:active_weapon()" },
+  { hex: "0x11c", desc: "Parent vehicle object id", suggestion: "use pl:vehicle() and pl:seat()" },
+  { hex: "0x50c", desc: "Biped crouch state", suggestion: "use pl:is_crouching() / pl:is_airborne()" },
 ];
 
 /**
@@ -62,7 +64,7 @@ export function translateSappLua(source: string): SappTranslationResult {
     warnings.push("Detected direct SAPP RAM read/write calls — OpenCE compiles natively across platforms with different structs.");
   }
   if (/\bexecute_command\b/.test(out)) {
-    warnings.push("`execute_command(...)` is logged as a no-op under OpenCE's sandbox; use `player` / `match` / `world` methods.");
+    warnings.push("`execute_command(...)` routes through OpenCE's allowlisted `server.command(...)`; disallowed admin/map/OS commands are blocked automatically.");
   }
 
   const lower = out.toLowerCase();

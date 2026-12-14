@@ -5727,6 +5727,8 @@ static void bind_textures(struct nv2a_pixel_shader_key *key, float texture_scale
 			/* (the texture's own pixels: no high-res meter's) */
 			if (stage == 0)
 				key->coverage_alpha = key->point_threshold = key->ce_meter_channels = 0;
+			if (stage == 2)
+				key->ce_multipurpose_channels = 0;
 			key->sampler_type[stage] = remembered->sampler_type;
 			continue;
 		}
@@ -5798,6 +5800,8 @@ static void bind_textures(struct nv2a_pixel_shader_key *key, float texture_scale
 				key->point_threshold = description.hires_point_threshold != FALSE;
 				key->ce_meter_channels = description.ce_meter_channels != FALSE;
 			}
+			if (stage == 2)
+				key->ce_multipurpose_channels = description.ce_multipurpose_channels != FALSE;
 			key->sampler_type[stage] = gl_target == GL_TEXTURE_CUBE_MAP ? _xgpu_sampler_cube :
 				gl_target == GL_TEXTURE_3D ? _xgpu_sampler_3d : _xgpu_sampler_2d;
 			/* (not a render target's: its pixels change as it is drawn into,

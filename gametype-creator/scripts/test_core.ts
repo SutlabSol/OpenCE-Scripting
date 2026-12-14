@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { compileToml, decodeShareHash, encodeShareHash, parseTomlToProject } from "../src/core/compiler";
+import { compileToml, decodeShareHash, encodeShareHash, parseTomlToProject, sanitizeGametypeSlug } from "../src/core/compiler";
 import { LUA_API_REFERENCE, runLuaDryRun } from "../src/core/dryRun";
 import { lintProject, STUDIO_CAPS } from "../src/core/linter";
 import { compileEffectiveLua } from "../src/core/luaGenerator";
@@ -59,6 +59,9 @@ for (const preset of STARTER_PRESETS) {
   );
   assert.ok(toml.includes("[studio]"), `Preset ${preset.meta.id} missing [studio]`);
   assert.ok(toml.includes("[script]"), `Preset ${preset.meta.id} missing [script]`);
+  assert.ok(!/^script_mode\s*=/m.test(toml), `Preset ${preset.meta.id} emitted invalid [studio] key script_mode`);
+  assert.match(preset.meta.id, /^[A-Za-z0-9_-]{1,58}$/, `Preset ${preset.meta.id} has invalid slug ID`);
+  assert.ok(!/[^\x20-\x7e]/.test(preset.meta.name), `Preset ${preset.meta.id} name is not printable ASCII`);
 
   const roundTrip = parseTomlToProject(toml);
   assert.equal(roundTrip.meta.name, preset.meta.name, `Round-trip name mismatch for ${preset.meta.id}`);
@@ -427,6 +430,89 @@ end)`;
     slowDry.traces.some((t) => t.phase === "128P Scale" && t.status === "warn"),
     "Dry-run must warn on unbatched fast O(N^2) world.players() loop"
   );
+
+  // v0.9.1 Bug-sweep regressions
+  assert.equal(sanitizeGametypeSlug("  My Mode! (128P)  "), "my_mode_128p");
+  assert.equal(sanitizeGametypeSlug("___"), "custom_mode");
+
+  // Scalar TOML fallback normalization & escaped """ lua block parsing
+  const fallbackToml = `
+base = "slayer"
+name = "Escaped"
+[universal]
+weapon_set = "snipers"
+vehicle_set = "warthogs"
+health = 999
+[script]
+lua = """
+local s = "hello \\"world\\" \\\\ path"
+studio.log(s)
+"""
+`;
+  const parsedFallback = parseTomlToProject(fallbackToml);
+  assert.equal(parsedFallback.universal.weaponSet, "sniper");
+  assert.equal(parsedFallback.universal.vehicleSet, "warthog");
+  assert.equal(parsedFallback.universal.health, 400);
+  assert.ok(parsedFallback.script.customLua.includes('\\"') === false && parsedFallback.script.customLua.includes('"world"'));
+
+  // Linter & DryRun ignore comments, catch load()/collectgarbage()/timer.clear, and allow StudioObject v:tag()
+  const safeCommentProj = createBlankProject("slayer");
+  safeCommentProj.script = {
+    mode: "custom",
+    sappCompat: false,
+    scriptFile: "",
+    customLua: `-- Comment mentioning os.execute("nope") and match.bogus() and timer.clear()\nstudio.on('vehicle_enter', function(pl, v)\n  if v and v:valid() then studio.log(v:tag() or '') end\n  return true\nend)`,
+  };
+  const safeDiags = lintProject(safeCommentProj, compileToml(safeCommentProj));
+  assert.equal(safeDiags.filter((d) => d.severity === "error").length, 0);
+  const safeDry = runLuaDryRun(compileEffectiveLua(safeCommentProj), safeCommentProj);
+  assert.equal(safeDry.ok, true, `Expected comment-safe + StudioObject script to pass dryRun: ${JSON.stringify(safeDry.traces)}`);
+
+  const sneakyBadProj = createBlankProject("slayer");
+  sneakyBadProj.meta.id = "bad/slug!";
+  sneakyBadProj.script = {
+    mode: "custom",
+    sappCompat: false,
+    scriptFile: "",
+    customLua: `local f = load("return 1")\ncollectgarbage("collect")\ntimer.clear(1)`,
+  };
+  const sneakyDiags = lintProject(sneakyBadProj, compileToml(sneakyBadProj));
+  assert.ok(sneakyDiags.some((d) => d.code === "INVALID_META_ID" && d.severity === "error"));
+  assert.ok(sneakyDiags.some((d) => d.code === "LUA_SANDBOX_FORBIDDEN" && d.severity === "error"));
+  const sneakyDry = runLuaDryRun(sneakyBadProj.script.customLua, sneakyBadProj);
+  assert.equal(sneakyDry.ok, false);
+  assert.ok(sneakyDry.traces.some((t) => t.phase === "API Check" && t.detail.includes("timer.clear")));
+  assert.ok(sneakyDry.traces.some((t) => t.phase === "Sandbox" && t.status === "error"));
+
+  // DBNO _dbno_bleedout guard, Juggernaut player_leave cleanup & Ability escaping
+  const dbnoProj = createBlankProject("team_slayer");
+  dbnoProj.roles = [
+    defaultRole({ id: "normal", isDefault: true }),
+    defaultRole({ id: "jug", label: "Juggernaut" }),
+  ];
+  dbnoProj.juggernautRole = "jug";
+  dbnoProj.mutators = dbnoProj.mutators.map((m) =>
+    m.id === "dbno_revive" || m.id === "double_jump" ? { ...m, enabled: true } : m
+  );
+  dbnoProj.abilities = [
+    {
+      id: "q1",
+      name: "Bob's \\Dash",
+      enabled: true,
+      key: "flashlight",
+      effect: "nitro_dash",
+      cooldown: 3,
+      cashCost: 0,
+      power: 0.4,
+      radius: 5,
+      hudText: "GO!",
+    },
+  ];
+  const regLua = compileEffectiveLua(dbnoProj);
+  assert.ok(regLua.includes("_dbno_bleedout"), "DBNO mutator must set _dbno_bleedout guard before pl:kill()");
+  assert.ok(regLua.includes("pl:is_airborne()"), "Double jump must check pl:is_airborne() for jump apex");
+  assert.ok(regLua.includes("studio.on('player_leave'"), "Juggernaut must clear jug_slot on player_leave");
+  assert.equal(runLuaDryRun(regLua, dbnoProj).ok, true, "Ability + DBNO + Juggernaut Lua must pass Dry-Run cleanly");
 }
 
 console.log(

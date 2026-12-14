@@ -45,7 +45,6 @@ kill_in_order = true
 [studio]
 description = "The Juggernaut grows to 1.4x scale with Overshield + Fuel Rod Gun + Target Navpoint! Killing the Titan claims the crown."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

@@ -45,7 +45,6 @@ kill_in_order = true
 [studio]
 description = "Every kill grows your size, vitality, and damage up to a towering Titan! Dying resets you to an agile 0.55x speedster."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

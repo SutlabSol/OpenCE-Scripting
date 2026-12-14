@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Classic Quake/UT InstaGib! Infinite-clip Sniper Railguns: 1-hit lethal damage with explosive impact blasts at raycast hits."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

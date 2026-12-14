@@ -13,7 +13,15 @@ Platform catalog and Lua 5.4 script loader for OpenCE Studio gametypes
 enum
 {
 	STUDIO_GAMETYPES_MAX = 64,
+	STUDIO_GLOBAL_SCRIPTS_MAX = 8,
 	STUDIO_SCRIPT_MAX_BYTES = 256 * 1024
+};
+
+struct studio_global_script
+{
+	char name[128];
+	char *lua_source;
+	size_t lua_length;
 };
 
 struct studio_gametype_def
@@ -35,5 +43,10 @@ int studio_runtime_count(void);
 const struct studio_gametype_def *studio_runtime_get(int index);
 int studio_runtime_find_by_slug(const char *slug);
 int studio_runtime_storage_path(const char *slug, char *out, size_t size, char *tmp_out, size_t tmp_size);
+int studio_lua_command_allowed(const char *cmd);
+int studio_runtime_global_scripts_parse(const char *csv, char out_paths[][128], int max_paths);
+int studio_runtime_global_scripts_scan(void);
+int studio_runtime_global_script_count(void);
+const struct studio_global_script *studio_runtime_global_script_get(int index);
 
 #endif

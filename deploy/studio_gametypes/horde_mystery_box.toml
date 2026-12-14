@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Works with OpenCE Bots or PvP teams! Earn cash per kill and press [E] near Map Center Mystery Box for random weapons."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

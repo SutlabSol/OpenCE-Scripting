@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
-import { CheckCircle2, Copy, FolderOpen, Play, Server } from "lucide-react";
-import { isTauriDesktop } from "../core/bridge";
+import { AlertCircle, AlertTriangle, CheckCircle2, Copy, FolderOpen, Play, Server } from "lucide-react";
+import { copyTextToClipboard, isTauriDesktop } from "../core/bridge";
 import { STUDIO_CAPS } from "../core/linter";
 import { compileEffectiveLua } from "../core/luaGenerator";
 import type { GametypeProject, LintDiagnostic } from "../core/schema";
@@ -12,6 +12,7 @@ interface Props {
   openCEDir: string | null;
   onPickFolder: () => void;
   onLaunchClient: (dedicated: boolean) => void;
+  onOpenLinter: () => void;
   onToast: (msg: string) => void;
 }
 
@@ -22,12 +23,17 @@ export const RightInspector: React.FC<Props> = ({
   openCEDir,
   onPickFolder,
   onLaunchClient,
+  onOpenLinter,
   onToast,
 }) => {
-  const byteSize = new TextEncoder().encode(compiledToml).length;
-  const luaLines = useMemo(() => compileEffectiveLua(project).split(/\r?\n/).length, [project]);
+  const byteSize = useMemo(() => new TextEncoder().encode(compiledToml).length, [compiledToml]);
+  const luaLines = useMemo(() => {
+    const raw = compileEffectiveLua(project).trim();
+    return raw ? raw.split(/\r?\n/).length : 0;
+  }, [project]);
   const errCount = diagnostics.filter((d) => d.severity === "error").length;
   const warnCount = diagnostics.filter((d) => d.severity === "warning").length;
+  const bytePct = Math.min(100, Math.round((byteSize / STUDIO_CAPS.maxBytes) * 100));
 
   return (
     <aside className="haloce-scanline-box rounded-xl p-4 space-y-3 min-w-0">
@@ -40,21 +46,35 @@ export const RightInspector: React.FC<Props> = ({
         </span>
       </div>
 
-      <div className="flex items-center justify-between text-xs">
-        <span className={`font-mono ${byteSize > STUDIO_CAPS.maxBytes ? "text-rose-400" : "text-slate-300"}`}>
-          {byteSize.toLocaleString()} / {STUDIO_CAPS.maxBytes.toLocaleString()} bytes
-        </span>
-        <button
-          type="button"
-          onClick={async () => {
-            await navigator.clipboard.writeText(compiledToml);
-            onToast("Copied Lua Studio .toml bundle to clipboard!");
-          }}
-          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#04152e] border border-[#2299ff]/60 text-sky-300 hover:border-white"
-        >
-          <Copy className="w-3 h-3" />
-          Copy
-        </button>
+      <div className="space-y-1.5 text-xs">
+        <div className="flex items-center justify-between">
+          <span className={`font-mono ${byteSize > STUDIO_CAPS.maxBytes ? "text-rose-400" : byteSize > STUDIO_CAPS.warnBytes ? "text-amber-300" : "text-slate-300"}`}>
+            {byteSize.toLocaleString()} / {STUDIO_CAPS.maxBytes.toLocaleString()} bytes ({bytePct}%)
+          </span>
+          <button
+            type="button"
+            onClick={async () => {
+              const ok = await copyTextToClipboard(compiledToml);
+              onToast(ok ? "Copied Lua Studio .toml bundle to clipboard!" : "Clipboard copy failed in this context.");
+            }}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#04152e] border border-[#2299ff]/60 text-sky-300 hover:border-white"
+          >
+            <Copy className="w-3 h-3" />
+            Copy
+          </button>
+        </div>
+        <div className="h-1.5 w-full rounded-full bg-[#030b18] border border-[#2299ff]/30 overflow-hidden">
+          <div
+            className={`h-full transition-all ${
+              byteSize > STUDIO_CAPS.maxBytes
+                ? "bg-rose-500"
+                : byteSize > STUDIO_CAPS.warnBytes
+                ? "bg-amber-400"
+                : "bg-[#2299ff]"
+            }`}
+            style={{ width: `${bytePct}%` }}
+          />
+        </div>
       </div>
 
       <pre className="bg-[#030b18] border border-[#2299ff]/40 rounded-lg p-3 text-xs font-mono text-sky-200 overflow-auto max-h-[360px] leading-relaxed">
@@ -64,15 +84,24 @@ export const RightInspector: React.FC<Props> = ({
       <div className="bg-[#030b18] border border-[#2299ff]/40 rounded-lg p-3 space-y-2 text-xs">
         <div className="flex items-center justify-between">
           <span className="font-semibold text-white">Vanilla Client Sync (v44)</span>
-          <span
-            className={`inline-flex items-center gap-1 font-semibold ${
-              errCount === 0 ? "text-emerald-400" : "text-rose-400"
+          <button
+            type="button"
+            onClick={onOpenLinter}
+            title="Inspect full diagnostics in Bundle & Linter"
+            className={`inline-flex items-center gap-1 font-semibold hover:underline ${
+              errCount > 0 ? "text-rose-400" : warnCount > 0 ? "text-amber-300" : "text-emerald-400"
             }`}
           >
-            <CheckCircle2 className="w-3.5 h-3.5" />
+            {errCount > 0 ? (
+              <AlertCircle className="w-3.5 h-3.5" />
+            ) : warnCount > 0 ? (
+              <AlertTriangle className="w-3.5 h-3.5" />
+            ) : (
+              <CheckCircle2 className="w-3.5 h-3.5" />
+            )}
             {errCount === 0 ? "Valid" : `${errCount} Error(s)`}
             {warnCount > 0 ? ` · ${warnCount} Warn` : ""}
-          </span>
+          </button>
         </div>
         <div className="text-slate-400 space-y-1">
           <div className="flex justify-between">

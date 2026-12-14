@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "1-bullet lethal M6D Pistol + fatal melee. Every kill grants +1 round directly into the magazine!"
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

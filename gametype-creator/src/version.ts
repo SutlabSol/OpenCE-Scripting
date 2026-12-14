@@ -1,4 +1,4 @@
-export const APP_VERSION = "0.8.2";
+export const APP_VERSION = "0.9.1";
 
 export interface ReleaseNoteEntry {
   version: string;
@@ -8,6 +8,27 @@ export interface ReleaseNoteEntry {
 }
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
+  {
+    version: "0.9.1",
+    date: "2026-12-13",
+    title: "Gametype Creator Bug Sweep, TOML Compliance & UX Polish",
+    highlights: [
+      "Fixed critical [studio] TOML validation bug: removed invalid script_mode key from compiled [studio] section across all 47 exported presets so server_toml.c parses every bundle without fallback; added strict [studio] key, ASCII lobby name, slug ID, and script_file parity checks in the linter.",
+      "Fixed runtime Lua bugs: DBNO bleedout infinite death-loop guard (_dbno_bleedout), Juggernaut player_leave cleanup, air-apex double-jump via pl:is_airborne(), backslash-safe Halo tag escaping in abilities and killstreak drops, !buy whitespace trimming, chat trigger condition chips, and O(N*P) portal timer loop.",
+      "Hardened Rust RCON & Tauri backend: byte-safe chunked HTTP decoding (fixes UTF-8 boundary panic), 5s TCP connect timeout, HTTP header newline sanitization, and automatic gametypes/ directory creation.",
+      "Polished Creator UX: atomic React undo/redo history, Ctrl+S save shortcut, .toml / .map drag-and-drop import, Lua editor Tab/Shift+Tab indent & snippet cursor focus, Health/Loadout Mode/Team Vehicles/Auto Team Balance controls, inline two-click delete confirmation, and safe clipboard fallbacks.",
+    ],
+  },
+  {
+    version: "0.9.0",
+    date: "2026-12-11",
+    title: "CE Loader/Shader Parity, Expanded Lua 5.4 Host Events, StudioObject & Global Scripts",
+    highlights: [
+      "Custom Edition renderer parity: per-draw stage-2 CE multipurpose channel swizzle (t2.bgar) fixes shared multipurpose bitmaps, plus Gearbox/Chimera shader behaviours (gearbox_chicago_multiply, gearbox_bump_attenuation, alternate_bump_attenuation, gearbox_shader_environment_types).",
+      "Added 16 host-authoritative Lua gameplay & objective events (vehicle_enter/exit, weapon_pickup/drop/reload, grenade_throw, projectile_impact, flag_pickup/score/return, oddball_pickup/drop, hill_enter/exit, race_lap, player_team_change) with matching SAPP cb.EVENT_* aliases and recursive dispatch guards.",
+      "Added StudioObject userdata API (world.object, world.objects_in_radius), extended StudioPlayer/match/bots methods, allowlisted server.command(cmd) (and SAPP execute_command), and composable server.global_scripts across matches.",
+    ],
+  },
   {
     version: "0.8.2",
     date: "2026-12-08",

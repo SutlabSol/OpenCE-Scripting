@@ -49,7 +49,6 @@ points_per_capture = 5
 [studio]
 description = "Stock CTF upgraded with synced Forge cover crates around Red & Blue bases plus [Q] tactical sprint burst."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

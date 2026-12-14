@@ -1,5 +1,6 @@
 import React from "react";
 import { baseToEngine, OPTIONS_LOADOUT_WEAPONS, VEHICLE_SETS, WEAPON_SETS } from "../core/catalog";
+import { STARTER_PRESETS } from "../core/presets";
 import type { BaseGametype, GametypeProject } from "../core/schema";
 import { ModeKnobsPanel } from "./ModeKnobsPanel";
 
@@ -235,6 +236,45 @@ export const MatchRulesPanel: React.FC<Props> = ({ project, onChange, onNavigate
                   <option value="none">None</option>
                 </select>
               </label>
+              <label className="space-y-1">
+                <span className="text-slate-400 block">Player Health (%)</span>
+                <input
+                  type="number"
+                  min={25}
+                  max={400}
+                  step={25}
+                  value={project.universal.health}
+                  onChange={(e) => setUniversal({ health: Number(e.target.value) })}
+                  className="w-full bg-[#090e17] border border-[#223452] rounded-lg px-2.5 py-1.5 font-mono text-white"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-slate-400 block">Team Vehicles</span>
+                <select
+                  value={project.options.teamVehicles}
+                  onChange={(e) =>
+                    setOptions({ teamVehicles: e.target.value as GametypeProject["options"]["teamVehicles"] })
+                  }
+                  className="w-full bg-[#090e17] border border-[#223452] rounded-lg px-2.5 py-1.5 text-white"
+                >
+                  <option value="gametype">Gametype Default</option>
+                  <option value="pc">PC Map Vehicles</option>
+                  <option value="custom">Custom Counts</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="text-slate-400 block">Starting Loadout Mode</span>
+                <select
+                  value={project.options.loadout}
+                  onChange={(e) =>
+                    setOptions({ loadout: e.target.value as GametypeProject["options"]["loadout"] })
+                  }
+                  className="w-full bg-[#090e17] border border-[#223452] rounded-lg px-2.5 py-1.5 text-white"
+                >
+                  <option value="category">Weapon Set Default</option>
+                  <option value="custom">Custom Primary / Secondary</option>
+                </select>
+              </label>
             </div>
 
             {project.options.loadout === "custom" && (
@@ -273,6 +313,7 @@ export const MatchRulesPanel: React.FC<Props> = ({ project, onChange, onNavigate
             <div className="flex flex-wrap gap-2.5 pt-1 text-xs">
               {[
                 { label: "Team Game", checked: project.universal.teams, on: (v: boolean) => setUniversal({ teams: v }) },
+                { label: "Auto Team Balance", checked: project.options.autoTeamBalance, on: (v: boolean) => setOptions({ autoTeamBalance: v }) },
                 { label: "Motion Sensor", checked: project.universal.radar, on: (v: boolean) => setUniversal({ radar: v }) },
                 { label: "No Shields", checked: project.universal.noShields, on: (v: boolean) => setUniversal({ noShields: v }) },
                 { label: "Infinite Grenades", checked: project.universal.infiniteGrenades, on: (v: boolean) => setUniversal({ infiniteGrenades: v }) },
@@ -659,7 +700,7 @@ export const MatchRulesPanel: React.FC<Props> = ({ project, onChange, onNavigate
               </span>
             </div>
             <p className="text-slate-300 leading-relaxed">
-              With <strong>Hybrid Stack</strong> enabled, Mode Knobs, Cheat Mutators, Keybind Abilities, Forge Props, and all 24 Mutator Bricks stack directly onto any preset — alongside Visual Roles, Shop, Smart Zones, Triggers, and all <strong className="text-white">39 Starter Presets</strong>.
+              With <strong>Hybrid Stack</strong> enabled, Mode Knobs, Cheat Mutators, Keybind Abilities, Forge Props, and all 24 Mutator Bricks stack directly onto any preset — alongside Visual Roles, Shop, Smart Zones, Triggers, and all <strong className="text-white">{STARTER_PRESETS.length} Starter Presets</strong>.
             </p>
           </div>
     </div>

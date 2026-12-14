@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Protect the golden VIP! Reaching the enemy extraction zone wins for Red; eliminating the VIP wins for Blue."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

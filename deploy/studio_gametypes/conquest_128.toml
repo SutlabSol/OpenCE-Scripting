@@ -44,7 +44,6 @@ multi_hill = 1
 [studio]
 description = "64v64 Battlefield Conquest! Fight across multiple dynamically placed map sectors; majority control drains enemy tickets."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

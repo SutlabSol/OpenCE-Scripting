@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "1-life tactical rounds, !buy cash economy, A/B Bomb Sites with hold-[E] plant/defuse, native countdown, halftime swap."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

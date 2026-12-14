@@ -48,7 +48,6 @@ ball_spawn_count = 1
 [studio]
 description = "Hold the Oddball Skull for points — but every 15s the Hot Potato ticks down to an AoE explosion unless dropped!"
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

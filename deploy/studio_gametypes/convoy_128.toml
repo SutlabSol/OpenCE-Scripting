@@ -48,7 +48,6 @@ ball_spawn_count = 1
 [studio]
 description = "64v64 Heavy Convoy Escort! Blue Team guards an oversized Juggernaut Escort VIP with a shield aura against Red Ambushers."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

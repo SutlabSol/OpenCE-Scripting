@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Every shot fires a completely different random weapon AND has a chance to roll Tiny Mode, Moon Jump, Overshield, or 3P Cam!"
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

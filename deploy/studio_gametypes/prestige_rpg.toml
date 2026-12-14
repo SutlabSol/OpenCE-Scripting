@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Server-persisted XP & Prestige using storage.get/set! Earn XP from kills, unlock !perk abilities (Vampiric, Speedster, Tank, Grappler)."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

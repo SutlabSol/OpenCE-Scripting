@@ -44,7 +44,6 @@ team_scoring = 0
 [studio]
 description = "Vehicle Race with [Q] Nitro Boost and Mystery Item Box powerups at checkpoints (Overshield / Speed / EMP)!"
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

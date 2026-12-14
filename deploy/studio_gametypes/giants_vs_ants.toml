@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Asymmetric Team Scaling! Towering 2.4x Red Titans with Fuel Rod Guns battle swarms of hyper-fast 0.45x Blue Ants with Double Jump."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

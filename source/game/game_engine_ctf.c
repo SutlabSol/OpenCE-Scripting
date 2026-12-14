@@ -755,6 +755,8 @@ static void ctf_engine_weapon_update(
 					ctf_events.returns[return_team_index]++;
 					ctf_events.returners[return_team_index] = distributed_player_to_byte(NONE);
 				}
+				/* port: notify host Studio Lua on untouched CTF flag return. */
+				studio_gametype_on_flag_return(NONE, return_team_index);
 			}
 			ctf_reset_flag(weapon_index);
 		}
@@ -823,6 +825,8 @@ static boolean ctf_weapon_pickup(
 						ctf_events.returns[weapon->object.owner_team_index]++;
 						ctf_events.returners[weapon->object.owner_team_index] = distributed_player_to_byte(player_index);
 					}
+					/* port: notify host Studio Lua on touch CTF flag return. */
+					studio_gametype_on_flag_return(player_index, weapon->object.owner_team_index);
 				}
 				ctf_reset_flag(weapon_index);
 			}
@@ -848,6 +852,8 @@ static boolean ctf_weapon_pickup(
 						ctf_events.grabbers[weapon->object.owner_team_index] = distributed_player_to_byte(player_index);
 					}
 				}
+				/* port: notify host Studio Lua on CTF flag grab. */
+				studio_gametype_on_flag_pickup(player_index, weapon->object.owner_team_index);
 			}
 			SET_FLAG(weapon->weapon.flags, _ctf_weapon_handled_bit, TRUE);
 		}
@@ -1288,6 +1294,8 @@ static void ctf_award_capture(
 		ctf_events.captures[team_index]++;
 		ctf_events.capturers[team_index] = distributed_player_to_byte(player_index);
 	}
+	/* port: notify host Studio Lua on CTF flag score. */
+	studio_gametype_on_flag_score(player_index, team_index);
 
 	return;
 }

@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Colossal Raid Event! Up to 4 Giant Red Titans (scaled 2.0x with AoE Ground Slam [Q]) battle an army of up to 124 Spartans."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

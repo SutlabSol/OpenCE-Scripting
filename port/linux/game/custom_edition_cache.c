@@ -576,13 +576,17 @@ static boolean custom_edition_cache_models_convert(
 	return success;
 }
 
-/* the Halo PC behaviours this build follows (cache_file_formats.c and
-hud_draw.c) */
+/* the Halo PC behaviours this build follows (cache_file_formats.c,
+hud_draw.c and rasterizer_xbox_*.c) */
 #define FOLLOWED_BEHAVIOURS ( \
+	1U << _custom_edition_behaviour_gearbox_chicago_multiply | \
 	1U << _custom_edition_behaviour_gearbox_multitexture_blend_modes | \
+	1U << _custom_edition_behaviour_alternate_bump_attenuation | \
+	1U << _custom_edition_behaviour_gearbox_bump_attenuation | \
 	1U << _custom_edition_behaviour_invert_detail_after_reflection | \
 	1U << _custom_edition_behaviour_hud_number_scale | \
 	1U << _custom_edition_behaviour_disable_bitmap_hud_scale_flags | \
+	1U << _custom_edition_behaviour_gearbox_shader_environment_types | \
 	1U << _custom_edition_behaviour_block_multitexture_overlays)
 
 /* logs each Halo PC behaviour the map relies on, and whether this build

@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "High-mobility Grappling Hook ([Q] raycast zip) + Air Dash + no fall damage on any stock map."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

@@ -180,6 +180,8 @@ struct nv2a_pixel_shader_key
 	unsigned char point_threshold;
 	/* A CE meter draw sampling a sheet also used as ordinary artwork. */
 	unsigned char ce_meter_channels;
+	/* A CE model draw sampling a multipurpose map also used elsewhere. */
+	unsigned char ce_multipurpose_channels;
 	/* a model lighting program's draw lit for each pixel
 	(display.per_pixel_lighting): nv2a_vertex_lighting's lights, or 0 for
 	the diffuse color the vertex shader computed */
@@ -248,6 +250,7 @@ struct xgpu_texture_description
 	BOOL hires_coverage; /* ... whose green is its coverage (a meter's) */
 	BOOL hires_point_threshold; /* ... whose red holds discrete segment data */
 	BOOL ce_meter_channels;
+	BOOL ce_multipurpose_channels;
 	/* (xgpu_texture_get) the texture's own pixels, as they are: no palette,
 	replacement or channel change, and the cache in use */
 	BOOL direct;

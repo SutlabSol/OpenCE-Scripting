@@ -25,6 +25,8 @@ const b = (p: Record<string, number | boolean | string>, k: string, fb: boolean)
   typeof p[k] === "boolean" ? (p[k] as boolean) : fb;
 const s = (p: Record<string, number | boolean | string>, k: string, fb: string) =>
   typeof p[k] === "string" ? (p[k] as string) : fb;
+const luaQuote = (v: string) =>
+  `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r?\n/g, " ")}"`;
 
 export const MUTATOR_CATALOG: MutatorBrickDefinition[] = [
   {
@@ -77,7 +79,7 @@ end)`,
 studio.on('input_edge', function(pl, key)
   if key ~= 'jump' or not pl:alive() then return end
   local _, _, vz = pl:vel()
-  if vz and math.abs(vz) > 0.02 then
+  if pl:is_airborne() or (vz and math.abs(vz) > 0.02) then
     local ok = pl:cooldown('brick_djump', ${n(p, "cooldown", 2.5)})
     if ok then
       local dx, dy = pl:aim_dir()
@@ -171,7 +173,7 @@ studio.on('kill', function(killer, victim)
   killer.data.brick_streak = (killer.data.brick_streak or 0) + 1
   if killer.data.brick_streak % ${Math.max(1, Math.round(n(p, "streakReq", 3)))} == 0 and killer:alive() then
     local x, y, z = killer:pos()
-    world.spawn('${s(p, "rewardTag", "overshield").replace(/'/g, "")}', x, y, z + 0.6)
+    world.spawn(${luaQuote(s(p, "rewardTag", "overshield"))}, x, y, z + 0.6)
     match.broadcast(killer.name .. ' earned a Killstreak Supply Drop!')
   end
 end)`,
@@ -443,7 +445,7 @@ end)`,
     generateLua: (p) => `-- [Brick] Squad DBNO Downed & Revive
 studio.on('lethal_damage', function(ev)
   local v = ev.victim
-  if not v or v.data._dbno_until then return true end
+  if not v or v.data._dbno_until or v.data._dbno_bleedout then return true end
   ev.cancel = true
   v.data._dbno_until = match.seconds() + ${n(p, "bleedoutSec", 18)}
   v:freeze(true)
@@ -453,7 +455,7 @@ studio.on('lethal_damage', function(ev)
   v:hud_text('DOWNED! Teammates press [E] nearby to REVIVE!')
   match.broadcast(v.name .. ' is DOWNED! Press [E] nearby to revive!')
 end)
-studio.on('player_spawn', function(pl) pl.data._dbno_until = nil; pl:freeze(false); pl:set_camera('first_person') end)
+studio.on('player_spawn', function(pl) pl.data._dbno_until = nil; pl.data._dbno_bleedout = nil; pl:freeze(false); pl:set_camera('first_person') end)
 studio.on('input_edge', function(pl, key)
   if key ~= 'action' or not pl:alive() or pl.data._dbno_until then return end
   local px, py, pz = pl:pos()
@@ -481,6 +483,7 @@ timer.every(1.0, function()
       local rem = math.max(0, pl.data._dbno_until - now)
       if rem <= 0 then
         pl.data._dbno_until = nil
+        pl.data._dbno_bleedout = true
         pl:freeze(false)
         pl:kill()
       else

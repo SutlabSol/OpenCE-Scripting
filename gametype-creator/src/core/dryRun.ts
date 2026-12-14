@@ -1,7 +1,8 @@
+import { stripLuaComments, stripLuaCommentsAndStrings } from "./linter";
 import type { GametypeProject } from "./schema";
 
 export interface LuaApiEntry {
-  ns: "player" | "studio" | "world" | "map" | "match" | "bots" | "storage" | "timer" | "events" | "keys";
+  ns: "player" | "object" | "studio" | "world" | "map" | "match" | "bots" | "server" | "storage" | "timer" | "events" | "keys";
   signature: string;
   description: string;
   snippet: string;
@@ -27,7 +28,10 @@ export const LUA_API_REFERENCE: LuaApiEntry[] = [
   { ns: "player", signature: "pl:active_weapon()", description: "Returns tag name of currently held weapon.", snippet: "local w = pl:active_weapon()\n" },
   { ns: "player", signature: "pl:kill()", description: "Instantly eliminates player biped.", snippet: "pl:kill()\n" },
   { ns: "player", signature: "pl:freeze(bool)", description: "Locks or releases player movement and weapon firing.", snippet: "pl:freeze(true)\n" },
-  { ns: "player", signature: "pl:enter_vehicle(obj, seat) / pl:exit_vehicle()", description: "Seats player into spawned vehicle datum or ejects.", snippet: "local v = world.spawn('warthog', x, y, z)\nif v then pl:enter_vehicle(v, 0) end\n" },
+  { ns: "player", signature: "pl:enter_vehicle(obj, seat) / pl:exit_vehicle()", description: "Seats player into vehicle StudioObject or datum id, or ejects.", snippet: "local v = world.spawn('warthog', x, y, z)\nif v then pl:enter_vehicle(v, 0) end\n" },
+  { ns: "player", signature: "pl:vehicle() / pl:seat()", description: "Returns occupied vehicle StudioObject (or nil) and seat index.", snippet: "local veh, seat = pl:vehicle(), pl:seat()\nif veh then studio.log(veh:tag() .. ' seat ' .. tostring(seat)) end\n" },
+  { ns: "player", signature: "pl:is_crouching() / pl:is_airborne() / pl:ping()", description: "Queries live biped crouch, airborne state, and network ping (ms).", snippet: "if pl:is_airborne() then pl:hud_text('AIRBORNE ' .. pl:ping() .. 'ms') end\n" },
+  { ns: "player", signature: "pl:respawn() / pl:set_respawn_time(sec)", description: "Triggers immediate respawn or sets player respawn timer seconds.", snippet: "pl:set_respawn_time(1.5)\n" },
   { ns: "player", signature: "pl:hud_text(msg) / pl:chat(msg)", description: "Displays personal HUD banner (Msg 109) or private chat.", snippet: "pl:hud_text('ABILITY READY')\n" },
   { ns: "player", signature: "pl:play_sound(tag) / pl:screen_flash(r,g,b,a,sec)", description: "Emits sound + color screen fade synced to player client.", snippet: "pl:play_sound('teleporter')\npl:screen_flash(0.2, 0.7, 1.0, 0.35, 0.3)\n" },
   { ns: "player", signature: "pl:set_scale(mult) / pl:set_camera('first_person'|'third_person')", description: "Sets synced scale & 1st/3rd person camera via Msg 108.", snippet: "pl:set_scale(0.65)\npl:set_camera('third_person')\n" },
@@ -35,9 +39,15 @@ export const LUA_API_REFERENCE: LuaApiEntry[] = [
   { ns: "player", signature: "pl:set_damage_mult(v) / pl:set_melee_mult(v) / pl:set_headshot_instakill(b)", description: "Per-player damage, melee, and SWAT headshot traits.", snippet: "pl:set_damage_mult(1.5)\n" },
   { ns: "player", signature: "pl:set_allow_vehicles(b) / pl:set_allow_pickups(b) / pl:set_walk_locked(b) / pl:set_nav_target(b)", description: "Lock vehicles, weapon pickups, walk state, or Slayer navpoint target.", snippet: "pl:set_nav_target(true)\n" },
   { ns: "player", signature: "pl:cooldown(key, seconds)", description: "Built-in C-backed cooldown; returns (readyBool, remainingSec).", snippet: "local ok, rem = pl:cooldown('dash', 4.0)\nif not ok then return end\n" },
-  // world / map / match / bots / storage / studio / timer
+  // StudioObject 14 methods
+  { ns: "object", signature: "obj:valid() / obj:id() / obj:tag() / obj:type()", description: "Checks handle validity and reads integer id, tag path, or object type.", snippet: "if obj:valid() then studio.log(obj:type() .. ': ' .. (obj:tag() or '')) end\n" },
+  { ns: "object", signature: "obj:pos() / obj:set_pos(x,y,z) / obj:vel() / obj:set_vel(vx,vy,vz)", description: "Reads or sets world coordinates and velocity of any StudioObject.", snippet: "local ox, oy, oz = obj:pos()\nobj:set_pos(ox, oy, oz + 1.0)\n" },
+  { ns: "object", signature: "obj:health() / obj:shields() / obj:set_health(v) / obj:set_shields(v)", description: "Reads or updates object body and shield vitality.", snippet: "obj:set_shields(1.0)\n" },
+  { ns: "object", signature: "obj:owner() / obj:delete()", description: "Returns owner StudioPlayer (or nil); deletes Lua-spawned objects.", snippet: "local own = obj:owner()\nif own then studio.log(own.name) end\n" },
+  // studio / world / map / match / bots / server / storage / timer
   { ns: "studio", signature: "studio.on(event, fn) / studio.remap(cat, from, to) / studio.set_cheat(k, v)", description: "Register event handlers, tag remaps, or engine cheats.", snippet: "studio.set_cheat('no_fall_damage', true)\n" },
   { ns: "world", signature: "world.players() / world.player(slot)", description: "Iterates active StudioPlayer list or fetches by 0..127 slot.", snippet: "for _, pl in ipairs(world.players()) do\n  \nend\n" },
+  { ns: "world", signature: "world.object(id) / world.objects_in_radius(x,y,z,r[, typeFilter])", description: "Wraps an integer object id as StudioObject or scans nearby objects (max 128).", snippet: "for _, obj in ipairs(world.objects_in_radius(x, y, z, 8.0, 'weapon')) do\n  studio.log(obj:tag() or '')\nend\n" },
   { ns: "world", signature: "world.spawn(tag, x,y,z) / world.delete(obj)", description: "Spawns weapons/vehicles/equipment on host (bounded ownership pool).", snippet: "local obj = world.spawn('overshield', x, y, z + 0.5)\n" },
   { ns: "world", signature: "world.spawn_prop(tag, x,y,z,yaw,scale) / world.delete_prop(slot) / world.clear_props()", description: "Spawns synced Forge scenery (Msg 109, up to 24 props).", snippet: "local slot = world.spawn_prop('scenery\\\\c_storage\\\\c_storage', x, y, z, 0, 1.0)\n" },
   { ns: "world", signature: "world.raycast(x,y,z,dx,dy,dz,dist,ignoreSlot)", description: "Tests BSP & objects; returns {hit,x,y,z,nx,ny,nz,dist,obj,tag}.", snippet: "local hit = world.raycast(ex, ey, ez, dx, dy, dz, 30, pl.slot)\n" },
@@ -45,10 +55,14 @@ export const LUA_API_REFERENCE: LuaApiEntry[] = [
   { ns: "world", signature: "world.navpoint(slot, targetOrForgeSlot, { team, icon }) / world.clear_navpoint(slot)", description: "Attaches 1 of 8 synced navpoints to a player or Forge slot.", snippet: "world.navpoint(0, pl, { team = 'red', icon = 1 })\n" },
   { ns: "map", signature: "map.name() / map.anchor(id) / map.spawns() / map.scenery_catalog()", description: "Queries active map slug, anchor xyz, spawns, or scenery catalog.", snippet: "local cx, cy, cz = map.anchor('map_center')\n" },
   { ns: "match", signature: "match.broadcast(msg) / match.set_timer(sec,{warn}) / match.end_round(team,msg) / match.seconds()", description: "Broadcasts chat, controls round countdown HUD, or ends round.", snippet: "match.broadcast('Round starting!')\n" },
-  { ns: "bots", signature: "bots.wanted_count() / bots.is_bot(pl.slot)", description: "Checks configured bot count or whether integer pl.slot is a bot.", snippet: "if bots.is_bot(pl.slot) then pl:set_scale(1.3) end\n" },
+  { ns: "match", signature: "match.score_limit() / match.base_engine() / match.team_score(0|1)", description: "Reads win score target, base engine slug, or Red/Blue team score.", snippet: "if match.team_score(0) >= match.score_limit() then match.broadcast('Match point!') end\n" },
+  { ns: "bots", signature: "bots.wanted_count() / bots.count() / bots.skill() / bots.teams() / bots.is_bot(slot)", description: "Inspects configured/active bot counts, skill/team rules, or player slot.", snippet: "if bots.is_bot(pl.slot) then pl:set_scale(1.3) end\n" },
+  { ns: "server", signature: "server.command(cmd)", description: "Executes an allowlisted dedicated server console command safely.", snippet: "server.command('sv_say Balanced teams via Lua')\n" },
   { ns: "storage", signature: "storage.get(key) / storage.set(key, strVal)", description: "Persists server-scoped string data across matches.", snippet: "storage.set('top_player', pl.name)\n" },
   { ns: "timer", signature: "timer.after(sec, fn) / timer.every(sec, fn)", description: "Schedules one-shot or recurring sandboxed callbacks.", snippet: "timer.every(1.0, function()\n  \nend)\n" },
-  { ns: "events", signature: "Events: match_start, player_spawn, kill, input_edge, weapon_fire, damage_pre, lethal_damage, chat, tick", description: "All 13 lifecycle & input hooks supported by studio.on(...).", snippet: "studio.on('weapon_fire', function(pl, weap)\n  \nend)\n" },
+  { ns: "events", signature: "Lifecycle: match_start, match_end, tick, player_join, player_leave, player_pre_spawn, player_spawn, player_team_change, kill, chat, input_edge", description: "Match, player lifecycle, and input hooks for studio.on(...).", snippet: "studio.on('player_team_change', function(pl, oldT, newT)\n  \nend)\n" },
+  { ns: "events", signature: "Combat & Vehicles: damage_pre, lethal_damage, weapon_fire, weapon_pickup, weapon_drop, weapon_reload, grenade_throw, projectile_impact, vehicle_enter, vehicle_exit", description: "Weapon, grenade, projectile, damage, and vehicle seat hooks.", snippet: "studio.on('vehicle_enter', function(pl, veh, seat)\n  return true\nend)\n" },
+  { ns: "events", signature: "Objectives: flag_pickup, flag_score, flag_return, oddball_pickup, oddball_drop, hill_enter, hill_exit, race_lap", description: "Objective hooks for CTF, Oddball, King of the Hill, and Race.", snippet: "studio.on('flag_score', function(pl, team)\n  \nend)\n" },
   { ns: "keys", signature: "input_edge keys: flashlight [Q], action [E], crouch, zoom, reload, jump, melee, grenade, fire", description: "Exact string names passed to studio.on('input_edge', fn(pl, key)).", snippet: "studio.on('input_edge', function(pl, key)\n  if key == 'flashlight' then\n    \n  end\nend)\n" },
 ];
 
@@ -71,33 +85,47 @@ const VALID_PLAYER_METHODS = new Set([
   "vel", "set_pos", "set_vel", "add_vel", "health", "set_health", "shields", "set_shields",
   "set_max_vitality", "speed", "set_speed", "set_camo", "give_weapon", "strip_weapons",
   "ammo", "set_ammo", "give_grenades", "active_weapon", "kill", "freeze", "enter_vehicle",
-  "exit_vehicle", "hud_text", "chat", "play_sound", "screen_flash", "set_scale",
+  "exit_vehicle", "vehicle", "seat", "is_crouching", "is_airborne", "ping", "respawn",
+  "set_respawn_time", "hud_text", "chat", "play_sound", "screen_flash", "set_scale",
   "set_camera", "set_model", "clear_model", "set_damage_mult", "set_melee_mult",
   "set_headshot_instakill", "set_allow_vehicles", "set_allow_pickups", "set_nav_target",
   "set_walk_locked", "get_prop_model", "cooldown",
 ]);
 
+const VALID_OBJECT_METHODS = new Set([
+  "valid", "id", "tag", "type", "pos", "set_pos", "vel", "set_vel",
+  "health", "shields", "set_health", "set_shields", "owner", "delete",
+]);
+
+const OBJECT_OR_PLAYER_VARS = new Set(["v", "veh", "obj", "o"]);
+
 const VALID_NAMESPACES: Record<string, Set<string>> = {
-  studio: new Set(["on", "log", "remap", "set_cheat"]),
-  world: new Set(["players", "player", "spawn", "delete", "spawn_prop", "delete_prop", "clear_props", "raycast", "navpoint", "clear_navpoint", "play_sound", "set_gravity", "aoe_damage"]),
+  studio: new Set(["on", "off", "log", "remap", "set_cheat"]),
+  world: new Set(["players", "player", "object", "objects_in_radius", "spawn", "delete", "spawn_prop", "delete_prop", "clear_props", "raycast", "navpoint", "clear_navpoint", "play_sound", "set_gravity", "aoe_damage"]),
   map: new Set(["name", "anchor", "spawns", "scenery_catalog"]),
-  match: new Set(["broadcast", "set_timer", "clear_timer", "end_round", "end_game", "swap_teams", "tick", "seconds", "data"]),
-  bots: new Set(["wanted_count", "is_bot"]),
+  match: new Set(["broadcast", "set_timer", "clear_timer", "end_round", "end_game", "swap_teams", "tick", "seconds", "score_limit", "base_engine", "team_score", "data"]),
+  bots: new Set(["wanted_count", "skill", "teams", "count", "is_bot"]),
+  server: new Set(["command"]),
   storage: new Set(["get", "set"]),
-  timer: new Set(["after", "every", "clear"]),
+  timer: new Set(["after", "every", "cancel"]),
 };
 
 const VALID_EVENTS = new Set([
   "match_start", "match_end", "tick", "player_join", "player_leave",
-  "player_pre_spawn", "player_spawn", "kill", "input_edge", "chat",
-  "damage_pre", "lethal_damage", "weapon_fire",
+  "player_pre_spawn", "player_spawn", "player_team_change", "kill", "input_edge", "chat",
+  "damage_pre", "lethal_damage", "weapon_fire", "weapon_pickup", "weapon_drop",
+  "weapon_reload", "grenade_throw", "projectile_impact", "vehicle_enter", "vehicle_exit",
+  "flag_pickup", "flag_score", "flag_return", "oddball_pickup", "oddball_drop",
+  "hill_enter", "hill_exit", "race_lap",
 ]);
 
 export function runLuaDryRun(lua: string, project: GametypeProject): DryRunReport {
   const traces: DryRunTraceEntry[] = [];
-  const hooks = Array.from(lua.matchAll(/studio\.on\(\s*['"]([a-z_]+)['"]/g)).map((m) => m[1]);
-  const timerEveryCount = (lua.match(/timer\.every\(/g) || []).length;
-  const timerAfterCount = (lua.match(/timer\.after\(/g) || []).length;
+  const noComments = stripLuaComments(lua);
+  const stripped = stripLuaCommentsAndStrings(lua);
+  const hooks = Array.from(noComments.matchAll(/studio\.on\(\s*['"]([a-z_]+)['"]/g)).map((m) => m[1]);
+  const timerEveryCount = (stripped.match(/\btimer\.every\(/g) || []).length;
+  const timerAfterCount = (stripped.match(/\btimer\.after\(/g) || []).length;
 
   traces.push({
     phase: "Parse",
@@ -118,8 +146,8 @@ export function runLuaDryRun(lua: string, project: GametypeProject): DryRunRepor
 
   // Check namespace method calls
   for (const [ns, allowed] of Object.entries(VALID_NAMESPACES)) {
-    const re = new RegExp(`\\b${ns}\\.([a-zA-Z_][a-zA-Z0-9_]*)`, "g");
-    for (const m of lua.matchAll(re)) {
+    const re = new RegExp(`(?:^|[^.:\\w])${ns}\\.([a-zA-Z_][a-zA-Z0-9_]*)`, "g");
+    for (const m of stripped.matchAll(re)) {
       if (!allowed.has(m[1])) {
         traces.push({
           phase: "API Check",
@@ -131,8 +159,8 @@ export function runLuaDryRun(lua: string, project: GametypeProject): DryRunRepor
   }
 
   // Check common runtime traps matching real studio_lua.c bugs
-  if (/bots\.is_bot\(\s*[a-zA-Z_][a-zA-Z0-9_]*\s*\)/.test(lua)) {
-    const badMatches = Array.from(lua.matchAll(/bots\.is_bot\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\)/g))
+  if (/\bbots\.is_bot\(\s*[a-zA-Z_][a-zA-Z0-9_]*\s*\)/.test(stripped)) {
+    const badMatches = Array.from(stripped.matchAll(/\bbots\.is_bot\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\)/g))
       .filter((m) => !/^(slot|\d+)$/i.test(m[1]));
     if (badMatches.length > 0) {
       traces.push({
@@ -143,7 +171,7 @@ export function runLuaDryRun(lua: string, project: GametypeProject): DryRunRepor
     }
   }
 
-  if (/:set_camera\(\s*\d+\s*\)/.test(lua)) {
+  if (/:set_camera\(\s*\d+\s*\)/.test(stripped)) {
     traces.push({
       phase: "Camera Check",
       status: "error",
@@ -151,7 +179,7 @@ export function runLuaDryRun(lua: string, project: GametypeProject): DryRunRepor
     });
   }
 
-  if (/:set_ammo\(\s*nil\b/.test(lua)) {
+  if (/:set_ammo\(\s*nil\b/.test(stripped)) {
     traces.push({
       phase: "Ammo Check",
       status: "error",
@@ -159,31 +187,33 @@ export function runLuaDryRun(lua: string, project: GametypeProject): DryRunRepor
     });
   }
 
-  // Check player colon calls on common player var names
-  for (const m of lua.matchAll(/\b(?:pl|killer|victim|p|t|ally|target|k|v|attacker|ev\.victim|ev\.attacker):([a-zA-Z_][a-zA-Z0-9_]*)\(/g)) {
-    if (!VALID_PLAYER_METHODS.has(m[1])) {
+  // Check player / StudioObject colon calls on common variable names
+  for (const m of stripped.matchAll(/\b(pl|killer|victim|p|t|ally|target|k|v|veh|obj|o|attacker|ev\.victim|ev\.attacker):([a-zA-Z_][a-zA-Z0-9_]*)\(/g)) {
+    const varName = m[1];
+    const method = m[2];
+    const isOk = OBJECT_OR_PLAYER_VARS.has(varName)
+      ? VALID_PLAYER_METHODS.has(method) || VALID_OBJECT_METHODS.has(method)
+      : VALID_PLAYER_METHODS.has(method);
+    if (!isOk) {
       traces.push({
         phase: "Player Method",
         status: "error",
-        detail: `Unknown StudioPlayer method ':${m[1]}()'.`,
+        detail: `Unknown ${OBJECT_OR_PLAYER_VARS.has(varName) ? "StudioPlayer/StudioObject" : "StudioPlayer"} method ':${method}()'.`,
       });
     }
   }
 
   // Check static sandbox & block balance
-  if (/\b(?:os|io|debug|coroutine)\s*\./.test(lua) || /\b(?:dofile|loadfile|require)\s*\(/.test(lua)) {
+  if (
+    /(?:^|[^.:\w])(?:os|io|debug|package|coroutine)\s*\./.test(stripped) ||
+    /(?:^|[^.:\w])(?:dofile|loadfile|loadstring|load|collectgarbage|require)\s*\(/.test(stripped)
+  ) {
     traces.push({
       phase: "Sandbox",
       status: "error",
-      detail: "Forbidden Lua global/library detected (os/io/debug/coroutine/dofile/require).",
+      detail: "Forbidden Lua global/library detected (os/io/debug/package/coroutine/dofile/load/collectgarbage/require).",
     });
   }
-
-  const stripped = lua
-    .replace(/--\[\[[\s\S]*?\]\]/g, " ")
-    .replace(/--[^\n]*/g, " ")
-    .replace(/'([^'\\]|\\.)*'/g, " '' ")
-    .replace(/"([^"\\]|\\.)*"/g, ' "" ');
   let depth = 0;
   let inLoopHeader = false;
   for (const tok of stripped.match(/\b(function|if|for|while|do|repeat|until|end)\b/g) || []) {

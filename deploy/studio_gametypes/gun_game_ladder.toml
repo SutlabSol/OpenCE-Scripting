@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "16-rung reverse progression Gun Game powered by Lua: melee kills demote victims; Oddball Skull kill wins!"
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

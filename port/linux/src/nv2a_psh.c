@@ -396,6 +396,8 @@ static void texture_stage(struct xgpu_text *text, const struct nv2a_pixel_shader
 		xgpu_text_append(text, ";\n");
 		if (stage == 0 && key->ce_meter_channels)
 			xgpu_text_append(text, "\tt0 = t0.aaar;\n");
+		if (stage == 2 && key->ce_multipurpose_channels)
+			xgpu_text_append(text, "\tt2 = t2.bgar;\n");
 		if (stage == 0 && key->point_threshold && key->sampler_type[stage] == _xgpu_sampler_2d)
 		{
 			/* IDs must not be averaged with another segment or corrupted by

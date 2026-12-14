@@ -891,6 +891,7 @@ static unsigned long custom_edition_texel_count;
 static unsigned long custom_edition_texel_capacity;
 
 static int custom_edition_hud_meter_active;
+static int custom_edition_multipurpose_active;
 
 /* changes whenever looking a texture header up again might give something
 other than it gave: a texture dropped, a frame begun, a replacement (high-res
@@ -915,6 +916,13 @@ void halo_custom_edition_hud_meter(int active)
 	if (custom_edition_hud_meter_active != active)
 		texture_lookup_serial++;
 	custom_edition_hud_meter_active = active;
+}
+
+void halo_custom_edition_multipurpose(int active)
+{
+	if (custom_edition_multipurpose_active != active)
+		texture_lookup_serial++;
+	custom_edition_multipurpose_active = active;
 }
 
 /* the order of the texels at address */
@@ -997,6 +1005,7 @@ void halo_custom_edition_texels_forget(void)
 {
 	texture_lookup_serial++;
 	custom_edition_hud_meter_active = 0;
+	custom_edition_multipurpose_active = 0;
 	free(custom_edition_texels);
 	custom_edition_texels = NULL;
 	custom_edition_texel_count = 0;
@@ -1665,6 +1674,8 @@ static GLuint texture_entry_result(struct texture_entry *entry, GLenum *target,
 	and sheets already converted above keep their existing channel order. */
 	description->ce_meter_channels = custom_edition_hud_meter_active &&
 		custom_edition_texels_order(entry->address) == _custom_edition_channels_xbox;
+	description->ce_multipurpose_channels = custom_edition_multipurpose_active &&
+		custom_edition_texels_order(entry->address) == _custom_edition_channels_xbox;
 	return entry->texture;
 }
 
@@ -1677,7 +1688,7 @@ static GLuint texture_entry_given(struct texture_entry *entry, BOOL palettized, 
 	GLuint texture = texture_entry_result(entry, target, description);
 
 	description->direct = texture == entry->texture && !palettized && !no_cache && !description->hires &&
-		!description->ce_meter_channels;
+		!description->ce_meter_channels && !description->ce_multipurpose_channels;
 	description->base_opaque &= description->direct;
 	return texture;
 }

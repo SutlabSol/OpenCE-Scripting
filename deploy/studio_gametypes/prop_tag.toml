@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Prop Hunt variant: caught Props immediately convert into Hunters until the final Prop is tagged!"
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

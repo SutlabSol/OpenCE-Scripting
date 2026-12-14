@@ -141,6 +141,9 @@ symbols in this file:
 #define REAL_MATH_EXTERNAL_POINT_FROM_LINE3D
 #include "cseries.h"
 #include "mcc_environment_shader.h" /* port: port/linux/game/mcc_environment_shader.c */
+#include "mcc_cache.h" /* port: port/linux/game/mcc_cache.h */
+#include "cache_file_formats.h" /* port: port/linux/game/cache_file_formats.c */
+#include "custom_edition_cache.h" /* port: port/linux/game/custom_edition_cache.c */
 #include "bitmaps/bitmaps.h"
 #include "cseries/errors.h"
 #include "effects/decals.h"
@@ -826,7 +829,8 @@ void _rasterizer_environment_lightmap_draw(
 					? 0x00018001
 					: 0x00018401;
 			pixel_shader.rgb_inputs[0] =
-				rasterizer_debug_options.lightmap_incident_radiosity_enabled
+				rasterizer_debug_options.lightmap_incident_radiosity_enabled &&
+				!custom_edition_cache_relies_on(_custom_edition_behaviour_gearbox_bump_attenuation)
 					? 0x484B0A01
 					: 0x20200000;
 			pixel_shader.rgb_outputs[0] = 0x0000208C;
@@ -907,7 +911,8 @@ void _rasterizer_environment_lightmap_draw(
 			pixel_shader.alpha_inputs[1] = 0xDCDCCCCC;
 			pixel_shader.alpha_outputs[1] = 0x00024C00;
 			pixel_shader.rgb_inputs[1] =
-				rasterizer_debug_options.lightmap_incident_radiosity_enabled
+				rasterizer_debug_options.lightmap_incident_radiosity_enabled &&
+				!custom_edition_cache_relies_on(_custom_edition_behaviour_gearbox_bump_attenuation)
 					? 0x484B0A01
 					: 0x20200000;
 			pixel_shader.rgb_outputs[1] = 0x00002080;
@@ -1016,6 +1021,11 @@ void _rasterizer_environment_lightmap_draw(
 
 		/* port: scope MCC's tag-selected attenuation to this lightmap draw. */
 		mcc_environment_shader_begin(shader_environment->environment.flags);
+		/* port: CE maps listed with Chimera's alternate_bump_attenuation use the same bump attenuation curve. */
+		if (!mcc_cache_tags_loaded() &&
+			custom_edition_cache_relies_on(_custom_edition_behaviour_alternate_bump_attenuation) &&
+			!TEST_FLAG(shader_environment->environment.flags, _shader_environment_bump_map_is_specular_mask_bit))
+			mcc_environment_shader_set(1);
 		rasterizer_draw_dynamic_triangles_static_vertices2(
 			dynamic_triangle_buffer_index,
 			first_triangle_index,
@@ -1622,7 +1632,11 @@ void _rasterizer_environment_diffuse_texture_draw(
 			csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 			pixel_shader.texture_modes = 0x00008421;
 			pixel_shader.combiner_count = 3;
-			switch (shader_environment->environment.type)
+			/* port: Halo PC draws blended_base_specular environment shaders with the blended diffuse combiner. */
+			switch (shader_environment->environment.type == _shader_environment_type_blended_base_specular &&
+				custom_edition_cache_relies_on(_custom_edition_behaviour_gearbox_shader_environment_types) ?
+					_shader_environment_type_blended :
+					shader_environment->environment.type)
 			{
 				case _shader_environment_type_normal:
 					pixel_shader.alpha_inputs[0] = 0x3A1A1A19;

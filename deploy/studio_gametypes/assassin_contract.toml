@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Each Spartan is assigned one secret Contract Target (+3 pts & shield refill) while another Hunter stalks them! Killing civilians costs -1 pt."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

@@ -650,10 +650,13 @@ static void update_ball_ownership(
 
 	if (!oddball_ball_transfer_by_killing())
 	{
+		long prev_owners[MAXIMUM_ODDBALLS];
+		long held_weapon_index = NONE;
 		long ball_index;
 
 		for (ball_index = 0; ball_index < MAXIMUM_ODDBALLS; ball_index++)
 		{
+			prev_owners[ball_index] = oddball_globals.current_ball_owner[ball_index];
 			if (oddball_globals.current_ball_owner[ball_index] == player_index)
 				oddball_globals.current_ball_owner[ball_index] = NONE;
 		}
@@ -670,11 +673,27 @@ static void update_ball_ownership(
 				{
 					struct weapon_datum *weapon = weapon_get(weapon_index);
 
+					held_weapon_index = weapon_index;
 					/* port: (a client's ball has the team the host's word
 					gives it, which may be none) */
 					if (VALID_INDEX(weapon->object.owner_team_index, MAXIMUM_ODDBALLS))
 						oddball_globals.current_ball_owner[weapon->object.owner_team_index] = player_index;
 				}
+			}
+		}
+
+		/* port: notify host Studio Lua only on oddball ownership transitions. */
+		for (ball_index = 0; ball_index < MAXIMUM_ODDBALLS; ball_index++)
+		{
+			if (prev_owners[ball_index] == player_index &&
+				oddball_globals.current_ball_owner[ball_index] != player_index)
+			{
+				studio_gametype_on_oddball_drop(player_index, NONE);
+			}
+			else if (prev_owners[ball_index] != player_index &&
+				oddball_globals.current_ball_owner[ball_index] == player_index)
+			{
+				studio_gametype_on_oddball_pickup(player_index, held_weapon_index);
 			}
 		}
 	}
@@ -1124,7 +1143,11 @@ static void oddball_engine_player_killed_player(
 						oddball_events.transfers++;
 						oddball_events.transfer_player = (byte)DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index);
 					}
+					/* port: notify host Studio Lua on kill-transfer of oddball/it ownership. */
+					if (oddball_globals.current_ball_owner[capture_index] == dead_player_index)
+						studio_gametype_on_oddball_drop(dead_player_index, NONE);
 					oddball_globals.current_ball_owner[capture_index] = killing_player_index;
+					studio_gametype_on_oddball_pickup(killing_player_index, NONE);
 				}
 			}
 		}
@@ -1132,7 +1155,10 @@ static void oddball_engine_player_killed_player(
 		for (ball_index = 0; ball_index < ball_spawn_count; ball_index++)
 		{
 			if (oddball_globals.current_ball_owner[ball_index] == dead_player_index)
+			{
+				studio_gametype_on_oddball_drop(dead_player_index, NONE);
 				oddball_globals.current_ball_owner[ball_index] = NONE;
+			}
 		}
 	}
 

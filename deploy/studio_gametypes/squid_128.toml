@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "128-contestant survival trials! Cycles Red-Light Freeze checks and Low-Gravity Floor-Is-Lava phases in staggered batches."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

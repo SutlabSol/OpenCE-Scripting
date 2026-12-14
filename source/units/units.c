@@ -3109,6 +3109,9 @@ boolean unit_enter_seat(
 	/* port: and fights on foot */
 	if (infection_unit_is_zombie(unit_index))
 		return FALSE;
+	/* port: let active Lua Studio gametypes gate vehicle entry. */
+	if (!studio_gametype_allow_vehicle_enter(unit_index, target_unit_index, seat_index))
+		return FALSE;
 	if (unit_can_enter_seat(unit_index, target_unit_index, seat_index, NULL))
 	{
 		struct unit_datum *unit = unit_get(unit_index);
@@ -3255,6 +3258,9 @@ void unit_exit_seat_end(
 		real_point3d position;
 		real_matrix4x3 matrix;
 		struct real_orientation *node_orientations;
+
+		/* port: notify host Studio Lua before parent seat state is cleared. */
+		studio_gametype_on_vehicle_exit(unit_index, parent_unit_index, unit->unit.parent_seat_index);
 
 		object_get_marker_by_name(
 			parent_unit_index,
@@ -4619,6 +4625,8 @@ boolean unit_throw_grenade_begin(
 					unit->unit.grenade_throw_state =
 						_unit_grenade_throw_wind_up;
 					unit->unit.grenade_throw_ticks = 0;
+					/* port: notify host Studio Lua when a unit begins throwing a grenade. */
+					studio_gametype_on_grenade_throw(unit_index, (short)unit_get_current_grenade_type(unit_index));
 
 					animation_graph = animation_graph_definition_get(
 						unit_definition->object.animation_graph.index);
@@ -7821,6 +7829,8 @@ boolean unit_drop_current_weapon(
 	{
 		first_person_weapon_message_from_unit(unit_index, 13);
 		unit_drop_item(unit_index, current_weapon_index);
+		/* port: notify host Studio Lua when a unit drops its held weapon. */
+		studio_gametype_on_weapon_drop(unit_index, current_weapon_index);
 		unit->unit.weapon_object_indices[unit->unit.current_weapon_index] = NONE;
 		unit->unit.current_weapon_index = NONE;
 		unit->unit.desired_weapon_index = unit_weapon_next_index(unit_index, NONE, 0);
@@ -7858,6 +7868,8 @@ boolean unit_drop_selected_weapon(
 	if (!infection_allow_weapon_drop(unit_index, weapon_index))
 		return FALSE;
 	unit_drop_item(unit_index, weapon_index);
+	/* port: notify host Studio Lua when a unit drops its selected backup weapon. */
+	studio_gametype_on_weapon_drop(unit_index, weapon_index);
 	unit->unit.weapon_object_indices[slot] = NONE;
 	unit->unit.desired_weapon_index = unit->unit.current_weapon_index!=NONE ?
 		unit->unit.current_weapon_index : unit_weapon_next_index(unit_index, NONE, 0);
@@ -8574,6 +8586,8 @@ boolean unit_add_weapon_to_inventory(
 
 			unit->unit.weapon_object_indices[inventory_index] = weapon_index;
 			unit->unit.weapon_last_used_at_game_time[inventory_index] = 0;
+			/* port: notify host Studio Lua when a weapon enters unit inventory. */
+			studio_gametype_on_weapon_pickup(unit_index, weapon_index, (short)inventory_index);
 
 			switch (mode)
 			{

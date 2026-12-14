@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Gears-of-War Active Reload timing! Press [R] to start a reload pulse, then tap [R] again in the sweet spot for instant full clip & damage boost."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Race from Red Base to Blue Base! Moving faster than a creep during RED LIGHT triggers an instant elimination shock!"
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

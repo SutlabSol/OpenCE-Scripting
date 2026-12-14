@@ -1539,6 +1539,11 @@ static void projectile_collision(
 	speed = normalize3d(&direction);
 	if (speed == 0.0f)
 		direction = *global_up3d;
+	/* port: notify host Studio Lua on projectile collision. */
+	studio_gametype_on_projectile_impact(
+		projectile_index,
+		&collision->point,
+		collision->type == _collision_result_object ? collision->object_index : NONE);
 
 	if (definition->projectile.final_velocity != definition->projectile.initial_velocity)
 	{

@@ -171,6 +171,8 @@ symbols in this file:
 #include "rasterizer/xbox/rasterizer_xbox_water.h"
 #include "rasterizer/xbox/shader_transparent_chicago_preprocessor.h"
 #include "held_weapon_lighting.h" /* port: port/linux/game/held_weapon_lighting.c */
+#include "cache_file_formats.h" /* port: port/linux/game/cache_file_formats.c */
+#include "custom_edition_cache.h" /* port: port/linux/game/custom_edition_cache.c */
 
 /* ---------- constants */
 
@@ -2853,6 +2855,20 @@ void rasterizer_transparent_geometry_group_draw(
 							/* port: keep MCC blend semantics out of the legacy shader path. */
 							mcc_chicago_blend(&shader_transparent_chicago->chicago,
 								&pixel_shader, rasterizer_debug_options.draw_environment_fog);
+							/* port: Halo PC double-multiply transparent chicago maps expect destination ONE and black fade. */
+							if (!mcc_cache_tags_loaded() &&
+								custom_edition_cache_relies_on(_custom_edition_behaviour_gearbox_chicago_multiply) &&
+								shader_transparent_chicago->chicago.framebuffer_blend_function ==
+									_framebuffer_blend_function_double_multiply)
+							{
+								SetRenderStateSmart(D3DRS_DESTBLEND, D3DBLEND_ONE);
+								if (rasterizer_debug_options.draw_environment_fog)
+								{
+									short ce_stage = (short)PIN(shader_transparent_chicago->chicago.maps.count,
+										0, NUMBER_OF_SHADER_TRANSPARENT_MAPS);
+									pixel_shader.rgb_inputs[ce_stage] &= 0xFFFF0000;
+								}
+							}
 							break;
 						}
 

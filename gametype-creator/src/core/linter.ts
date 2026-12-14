@@ -33,18 +33,109 @@ export function propHuntEligibleScenery(map: InspectedMapTags, whitelist = "", b
   });
 }
 
+export function stripLuaComments(lua: string, stripStrings = false): string {
+  let out = "";
+  let i = 0;
+  const len = lua.length;
+
+  const matchLongBracket = (idx: number): number => {
+    if (lua[idx] !== "[") return -1;
+    let eq = 0;
+    let j = idx + 1;
+    while (j < len && lua[j] === "=") {
+      eq++;
+      j++;
+    }
+    return lua[j] === "[" ? eq : -1;
+  };
+
+  while (i < len) {
+    const ch = lua[i];
+    if (ch === "-" && lua[i + 1] === "-") {
+      const eq = matchLongBracket(i + 2);
+      if (eq >= 0) {
+        i += 4 + eq;
+        const closePat = "]" + "=".repeat(eq) + "]";
+        const end = lua.indexOf(closePat, i);
+        if (end < 0) {
+          out += "\n".repeat((lua.slice(i).match(/\n/g) || []).length);
+          break;
+        }
+        out += "\n".repeat((lua.slice(i, end).match(/\n/g) || []).length) + " ";
+        i = end + closePat.length;
+        continue;
+      }
+      while (i < len && lua[i] !== "\n") i++;
+      out += " ";
+      continue;
+    }
+
+    if (ch === "'" || ch === '"') {
+      const q = ch;
+      const start = i++;
+      while (i < len) {
+        if (lua[i] === "\\") {
+          i += 2;
+          continue;
+        }
+        if (lua[i] === q) {
+          i++;
+          break;
+        }
+        if (lua[i] === "\n") break;
+        i++;
+      }
+      out += stripStrings ? ` ${q}${q} ` : lua.slice(start, i);
+      continue;
+    }
+
+    if (ch === "[") {
+      const eq = matchLongBracket(i);
+      if (eq >= 0) {
+        const start = i;
+        i += 2 + eq;
+        const closePat = "]" + "=".repeat(eq) + "]";
+        const end = lua.indexOf(closePat, i);
+        const endPos = end < 0 ? len : end + closePat.length;
+        if (stripStrings) {
+          out += "\n".repeat((lua.slice(start, endPos).match(/\n/g) || []).length) + " '' ";
+        } else {
+          out += lua.slice(start, endPos);
+        }
+        i = endPos;
+        continue;
+      }
+    }
+
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+export function stripLuaCommentsAndStrings(lua: string): string {
+  return stripLuaComments(lua, true);
+}
+
+const VALID_STUDIO_KEYS = new Set(["description", "author", "script_file", "sapp_compat"]);
+
 function lintLuaSyntaxAndSandbox(lua: string, results: LintDiagnostic[]): void {
+  const stripped = stripLuaCommentsAndStrings(lua);
   const forbidden: { pat: RegExp; name: string }[] = [
-    { pat: /\bos\s*\./, name: "os.*" },
-    { pat: /\bio\s*\./, name: "io.*" },
-    { pat: /\bdebug\s*\./, name: "debug.*" },
-    { pat: /\bcoroutine\s*\./, name: "coroutine.*" },
-    { pat: /\bdofile\s*\(/, name: "dofile()" },
-    { pat: /\bloadfile\s*\(/, name: "loadfile()" },
-    { pat: /\brequire\s*\(/, name: "require()" },
+    { pat: /(?:^|[^.:\w])os\s*\./, name: "os.*" },
+    { pat: /(?:^|[^.:\w])io\s*\./, name: "io.*" },
+    { pat: /(?:^|[^.:\w])debug\s*\./, name: "debug.*" },
+    { pat: /(?:^|[^.:\w])package\s*\./, name: "package.*" },
+    { pat: /(?:^|[^.:\w])coroutine\s*\./, name: "coroutine.*" },
+    { pat: /(?:^|[^.:\w])dofile\s*\(/, name: "dofile()" },
+    { pat: /(?:^|[^.:\w])loadfile\s*\(/, name: "loadfile()" },
+    { pat: /(?:^|[^.:\w])loadstring\s*\(/, name: "loadstring()" },
+    { pat: /(?:^|[^.:\w])load\s*\(/, name: "load()" },
+    { pat: /(?:^|[^.:\w])collectgarbage\s*\(/, name: "collectgarbage()" },
+    { pat: /(?:^|[^.:\w])require\s*\(/, name: "require()" },
   ];
   for (const f of forbidden) {
-    if (f.pat.test(lua)) {
+    if (f.pat.test(stripped)) {
       results.push({
         severity: "error",
         code: "LUA_SANDBOX_FORBIDDEN",
@@ -53,13 +144,6 @@ function lintLuaSyntaxAndSandbox(lua: string, results: LintDiagnostic[]): void {
       });
     }
   }
-
-  // Strip comments & strings for lightweight block depth balance check
-  const stripped = lua
-    .replace(/--\[\[[\s\S]*?\]\]/g, " ")
-    .replace(/--[^\n]*/g, " ")
-    .replace(/'([^'\\]|\\.)*'/g, " '' ")
-    .replace(/"([^"\\]|\\.)*"/g, ' "" ');
 
   let depth = 0;
   let inLoopHeader = false;
@@ -140,6 +224,16 @@ export function lintProject(
     });
   }
 
+  const slug = project.meta.id.trim();
+  if (!/^[A-Za-z0-9_-]{1,58}$/.test(slug)) {
+    results.push({
+      severity: "error",
+      code: "INVALID_META_ID",
+      message: `Gametype ID/filename slug "${project.meta.id}" must be 1–58 ASCII letters, digits, '_' or '-' (server_gametype_file_name_valid).`,
+      section: "Meta",
+    });
+  }
+
   const byteSize = new TextEncoder().encode(compiledToml).length;
   if (byteSize > STUDIO_CAPS.maxBytes) {
     results.push({
@@ -202,6 +296,30 @@ export function lintProject(
     }
   }
 
+  if (project.roles.length > STUDIO_CAPS.roles) {
+    results.push({
+      severity: "error",
+      code: "TOO_MANY_ROLES",
+      message: `${project.roles.length} roles exceed STUDIO_ROLES_MAX (${STUDIO_CAPS.roles}).`,
+      section: "Roles",
+    });
+  }
+  if (project.shop.length > STUDIO_CAPS.shop) {
+    results.push({
+      severity: "error",
+      code: "TOO_MANY_SHOP_ITEMS",
+      message: `${project.shop.length} shop items exceed STUDIO_SHOP_MAX (${STUDIO_CAPS.shop}).`,
+      section: "Shop",
+    });
+  }
+  if (project.remaps.length > STUDIO_CAPS.remaps) {
+    results.push({
+      severity: "error",
+      code: "TOO_MANY_REMAPS",
+      message: `${project.remaps.length} tag remaps exceed STUDIO_REMAPS_MAX (${STUDIO_CAPS.remaps}).`,
+      section: "Remaps",
+    });
+  }
   if (project.forgeProps.length > STUDIO_CAPS.forgeProps) {
     results.push({
       severity: "error",
@@ -229,18 +347,38 @@ export function lintProject(
 
   const relScript = project.script.scriptFile.trim();
   if (relScript) {
-    if (
-      relScript.startsWith("/") ||
-      relScript.startsWith("\\") ||
-      relScript.includes(":") ||
-      relScript.includes("..")
-    ) {
+    const validRelPath =
+      relScript.length >= 5 &&
+      relScript.length < 120 &&
+      !relScript.startsWith("/") &&
+      !relScript.endsWith("/") &&
+      !relScript.includes("..") &&
+      !relScript.includes("//") &&
+      /^[A-Za-z0-9_.\-/]+$/.test(relScript) &&
+      relScript.toLowerCase().endsWith(".lua");
+    if (!validRelPath) {
       results.push({
         severity: "error",
         code: "UNSAFE_SCRIPT_FILE",
-        message: `script_file "${relScript}" must be a safe relative path inside gametypes/ (no leading slash, drive letter, or '..').`,
+        message: `script_file "${relScript}" must be a relative 5–119 char .lua path inside gametypes/ using [A-Za-z0-9_.-/] with no '..', '//', or leading/trailing '/'.`,
         section: "Script",
       });
+    }
+  }
+
+  // Verify [studio] section only emits server_toml.c accepted keys
+  const studioMatch = compiledToml.match(/(?:^|\n)\[studio\]\r?\n([\s\S]*?)(?:\r?\n\[|$)/);
+  if (studioMatch) {
+    for (const ln of studioMatch[1].split(/\r?\n/)) {
+      const m = ln.match(/^\s*([A-Za-z0-9_]+)\s*=/);
+      if (m && !VALID_STUDIO_KEYS.has(m[1])) {
+        results.push({
+          severity: "error",
+          code: "INVALID_STUDIO_TOML_KEY",
+          message: `Compiled [studio] emits unsupported key "${m[1]}" rejected by server_toml.c.`,
+          section: "Bundle",
+        });
+      }
     }
   }
 

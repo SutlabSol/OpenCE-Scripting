@@ -126,6 +126,7 @@ symbols in this file:
 #include "held_weapon_lighting.h" /* port: port/linux/game/held_weapon_lighting.c */
 #include "modern_shadows.h" /* port: receiver-specific shadow maps */
 #include "view_fov.h" /* port: port/linux/game/view_fov.c */
+#include "custom_edition_cache.h" /* port: port/linux/game/custom_edition_cache.c */
 
 /* ---------- constants */
 
@@ -2346,6 +2347,9 @@ void _rasterizer_model_draw(
 
 				/* port: boost only the optional AR display material draw. */
 				ammo_counter_lighting_draw_begin(shader, pixel_shader.rgb_outputs[7]);
+				/* port: shared CE multipurpose bitmaps need PC channel order only while drawing stage 2 here. */
+				halo_custom_edition_multipurpose(custom_edition_cache_tags_loaded() &&
+					shader_model->model.multipurpose_map.index != NONE);
 
 				IDirect3DDevice8_SetRenderState(
 					global_d3d_device,
@@ -2436,6 +2440,7 @@ void _rasterizer_model_draw(
 					}
 				}
 				/* port: restore the display output before fog or another material. */
+				halo_custom_edition_multipurpose(FALSE); /* port: end CE multipurpose channel scope */
 				ammo_counter_lighting_draw_end();
 			}
 

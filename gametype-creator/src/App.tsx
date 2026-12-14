@@ -30,6 +30,7 @@ import { ScriptLinterPanel } from "./components/ScriptLinterPanel";
 import { ScriptStudioPanel } from "./components/ScriptStudioPanel";
 import { TriggersPanel } from "./components/TriggersPanel";
 import {
+  copyTextToClipboard,
   detectOpenCEGametypesDir,
   getDesktopPlatformLabel,
   inspectMapFile,
@@ -50,10 +51,12 @@ import {
   encodeShareHash,
   normalizeProject,
   parseTomlToProject,
+  sanitizeGametypeSlug,
 } from "./core/compiler";
 import { runLuaDryRun } from "./core/dryRun";
 import { lintProject } from "./core/linter";
 import { compileEffectiveLua } from "./core/luaGenerator";
+import { parseMapBuffer } from "./core/mapInspector";
 import { cloneProject, STARTER_PRESETS } from "./core/presets";
 import type { GametypeProject, InspectedMapTags } from "./core/schema";
 
@@ -88,9 +91,19 @@ function loadInitialProject(): GametypeProject {
 }
 
 export function App() {
-  const [project, setProjectRaw] = useState<GametypeProject>(loadInitialProject);
-  const [past, setPast] = useState<GametypeProject[]>([]);
-  const [future, setFuture] = useState<GametypeProject[]>([]);
+  const [history, setHistory] = useState<{
+    past: GametypeProject[];
+    present: GametypeProject;
+    future: GametypeProject[];
+  }>(() => ({
+    past: [],
+    present: loadInitialProject(),
+    future: [],
+  }));
+  const project = history.present;
+  const past = history.past;
+  const future = history.future;
+  const [dragHover, setDragHover] = useState(false);
   const [activeTab, setActiveTab] = useState<StudioTab>("rules");
   const [inspectedMap, setInspectedMap] = useState<InspectedMapTags | null>(null);
   const [openCEDir, setOpenCEDir] = useState<string | null>(null);
@@ -118,41 +131,44 @@ export function App() {
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  const projectRef = useRef(project);
-  projectRef.current = project;
-
   const commitProject = useCallback(
     (updater: GametypeProject | ((prev: GametypeProject) => GametypeProject)) => {
-      setProjectRaw((prev) => {
-        const next = typeof updater === "function" ? updater(prev) : updater;
-        if (next === prev) return prev;
-        setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), prev]);
-        setFuture([]);
-        return next;
+      setHistory((h) => {
+        const next = typeof updater === "function" ? updater(h.present) : updater;
+        if (next === h.present) return h;
+        return {
+          past: [...h.past.slice(-(MAX_HISTORY - 1)), h.present],
+          present: next,
+          future: [],
+        };
       });
     },
     []
   );
 
   const handleUndo = useCallback(() => {
-    setPast((p) => {
-      if (p.length === 0) return p;
-      const previous = p[p.length - 1];
-      setFuture((f) => [projectRef.current, ...f.slice(0, MAX_HISTORY - 1)]);
-      setProjectRaw(previous);
+    setHistory((h) => {
+      if (h.past.length === 0) return h;
+      const previous = h.past[h.past.length - 1];
       setToast("Undid last change.");
-      return p.slice(0, -1);
+      return {
+        past: h.past.slice(0, -1),
+        present: previous,
+        future: [h.present, ...h.future.slice(0, MAX_HISTORY - 1)],
+      };
     });
   }, []);
 
   const handleRedo = useCallback(() => {
-    setFuture((f) => {
-      if (f.length === 0) return f;
-      const [nxt, ...rest] = f;
-      setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), projectRef.current]);
-      setProjectRaw(nxt);
+    setHistory((h) => {
+      if (h.future.length === 0) return h;
+      const [nxt, ...rest] = h.future;
       setToast("Redid change.");
-      return rest;
+      return {
+        past: [...h.past.slice(-(MAX_HISTORY - 1)), h.present],
+        present: nxt,
+        future: rest,
+      };
     });
   }, []);
 
@@ -183,9 +199,15 @@ export function App() {
     }
   }, []);
 
-  // Global Ctrl+Z / Ctrl+Y Undo-Redo shortcut
+  // Global Ctrl+S save + Ctrl+Z / Ctrl+Y Undo-Redo shortcuts
+  const saveActionRef = useRef<() => void>(() => {});
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveActionRef.current();
+        return;
+      }
       const target = e.target as HTMLElement | null;
       const isTextInput =
         target?.tagName === "TEXTAREA" ||
@@ -273,18 +295,26 @@ export function App() {
 
   const handleSaveExport = async () => {
     try {
-      const fname = `${project.meta.id || "custom_gametype"}.toml`;
+      const fname = `${sanitizeGametypeSlug(project.meta.id)}.toml`;
       const res = await saveGametypeBundle(fname, compiledToml, openCEDir);
-      showToast(`Saved ${fname} -> ${res.savedPath}`);
+      const errCount = diagnostics.filter((d) => d.severity === "error").length;
+      if (errCount > 0) {
+        showToast(`Saved ${fname} -> ${res.savedPath} (Warning: ${errCount} lint error(s) — see Bundle & Linter)`);
+      } else {
+        showToast(`Saved ${fname} -> ${res.savedPath}`);
+      }
     } catch (err) {
       showToast(`Save failed: ${String(err)}`);
     }
+  };
+  saveActionRef.current = () => {
+    void handleSaveExport();
   };
 
   const handleLaunchClient = async (dedicated: boolean) => {
     try {
       if (openCEDir) {
-        const fname = `${project.meta.id || "custom_gametype"}.toml`;
+        const fname = `${sanitizeGametypeSlug(project.meta.id)}.toml`;
         await saveGametypeBundle(fname, compiledToml, openCEDir);
       }
       const msg = await launchOpenCEClient(openCEDir, dedicated);
@@ -310,8 +340,35 @@ export function App() {
     const hash = encodeShareHash(project);
     const full = `${window.location.origin}${window.location.pathname}${hash}`;
     window.history.replaceState(null, "", hash);
-    await navigator.clipboard.writeText(full);
-    showToast("Copied shareable #gt= link to clipboard!");
+    const copied = await copyTextToClipboard(full);
+    showToast(copied ? "Copied shareable #gt= link to clipboard!" : "Updated URL with shareable #gt= link.");
+  };
+
+  const handleDropImport = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragHover(false);
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    const lower = file.name.toLowerCase();
+    try {
+      if (lower.endsWith(".toml") || lower.endsWith(".txt")) {
+        const text = await file.text();
+        const parsed = parseTomlToProject(text);
+        commitProject(parsed);
+        showToast(`Imported ${file.name} (${parsed.meta.name})`);
+      } else if (lower.endsWith(".map")) {
+        const buf = await file.arrayBuffer();
+        const tags = parseMapBuffer(buf);
+        setInspectedMap(tags);
+        showToast(
+          `Inspected ${tags.mapName} (${tags.engineLabel}): ${tags.weapons.length} weapons, ${tags.scenery.length} scenery, ${tags.spawns.length} spawns.`
+        );
+      } else {
+        showToast("Drop a .toml gametype bundle or .map scenario file.");
+      }
+    } catch (err) {
+      showToast(`Drop import failed: ${String(err)}`);
+    }
   };
 
   const handleQuickDryRun = () => {
@@ -379,10 +436,32 @@ export function App() {
 
   return (
     <div
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) {
+          e.preventDefault();
+          if (!dragHover) setDragHover(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target || !e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setDragHover(false);
+        }
+      }}
+      onDrop={handleDropImport}
       className={`haloce-stage ${isMaximized ? "haloce-maximized" : ""} flex flex-col ${
         isDesktop ? "h-screen w-screen" : "min-h-screen"
       }`}
     >
+      {dragHover && (
+        <div className="pointer-events-none fixed inset-0 z-50 bg-[#020b1a]/80 border-2 border-dashed border-[#36afff] flex items-center justify-center">
+          <div className="haloce-scanline-box rounded-2xl px-8 py-6 text-center space-y-1 shadow-2xl">
+            <div className="haloce-font-title text-xl text-white">Drop File to Import</div>
+            <p className="text-xs text-[#7cc0ff]">
+              Supports <code className="text-white">.toml</code> gametype bundles &amp; Halo <code className="text-white">.map</code> files
+            </p>
+          </div>
+        </div>
+      )}
       {/* Halo Ring Starfield Backdrop */}
       <HaloRingBackdrop enabled={ringBackdrop} />
 
@@ -425,7 +504,7 @@ export function App() {
         </div>
 
         <OpenCENameplate
-          filename={`${project.meta.id || "custom"}.toml`}
+          filename={`${sanitizeGametypeSlug(project.meta.id)}.toml`}
           gametypeName={project.meta.name}
           platformLabel={platformLabel}
           onOpenReleaseNotes={() => setWhatsNewOpen(true)}
@@ -552,6 +631,7 @@ export function App() {
                 openCEDir={openCEDir}
                 onPickFolder={handlePickFolder}
                 onLaunchClient={handleLaunchClient}
+                onOpenLinter={() => setActiveTab("script")}
                 onToast={showToast}
               />
             </div>

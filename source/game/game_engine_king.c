@@ -582,6 +582,9 @@ static void king_engine_player_update(
 			game_engine_state_message(player_index, king_message_you_are_on_the_hill, player_index);
 		}
 	}
+	/* port: notify host Studio Lua on hill enter/exit transitions. */
+	studio_gametype_on_king_player_hill(player_index,
+		(unsigned char)king_globals.on_the_hill[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)]);
 
 	return;
 }

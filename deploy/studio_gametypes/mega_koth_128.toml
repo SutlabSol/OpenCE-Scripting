@@ -44,7 +44,6 @@ multi_hill = 1
 [studio]
 description = "128-Player Triple-Hill Chaos! Fight over 3 simultaneous control hills across the map to avoid 128-player chokepoint congestion."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

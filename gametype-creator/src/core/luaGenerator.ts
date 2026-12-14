@@ -237,10 +237,10 @@ function emitAbilitiesLua(abilities: AbilityBinding[]): string[] {
   for (const ab of active) {
     lines.push(`  if key == ${lstr(ab.key)} then`);
     lines.push(`    local ok, rem = pl:cooldown(${lstr("ab_" + ab.id)}, ${Math.max(0.2, ab.cooldown)})`);
-    lines.push(`    if not ok then pl:hud_text(string.format('${ab.name.replace(/'/g, "")}: %.1fs', rem)); return end`);
+    lines.push(`    if not ok then pl:hud_text(string.format('%s: %.1fs', ${lstr(ab.name)}, rem)); return end`);
     if (ab.cashCost > 0) {
       lines.push(`    local cash = pl.data.cash or 0`);
-      lines.push(`    if cash < ${ab.cashCost} then pl:chat('Need $${ab.cashCost} for ${ab.name.replace(/'/g, "")}'); return end`);
+      lines.push(`    if cash < ${ab.cashCost} then pl:chat(${lstr("Need $" + ab.cashCost + " for " + ab.name)}); return end`);
       lines.push(`    pl.data.cash = cash - ${ab.cashCost}`);
     }
     const pwr = Math.max(0.05, numOr(ab.power, 0.5));
@@ -315,15 +315,19 @@ function emitAbilitiesLua(abilities: AbilityBinding[]): string[] {
   if (hasPortals) {
     lines.push(`timer.every(0.2, function()`);
     lines.push(`  local now = match.seconds()`);
+    lines.push(`  local portals = {}`);
     lines.push(`  for _, owner in ipairs(world.players()) do`);
     lines.push(`    local pa, pb = owner.data._pa, owner.data._pb`);
-    lines.push(`    if pa and pb then`);
-    lines.push(`      for _, p in ipairs(world.players()) do`);
-    lines.push(`        if p:alive() and (p.data._p_cool or 0) < now then`);
-    lines.push(`          local x,y,z = p:pos()`);
-    lines.push(`          if math.sqrt((x-pa.x)^2+(y-pa.y)^2+(z-pa.z)^2) < 1.8 then p.data._p_cool = now + 2.0; p:set_pos(pb.x, pb.y, pb.z+0.2); p:play_sound('teleporter')`);
-    lines.push(`          elseif math.sqrt((x-pb.x)^2+(y-pb.y)^2+(z-pb.z)^2) < 1.8 then p.data._p_cool = now + 2.0; p:set_pos(pa.x, pa.y, pa.z+0.2); p:play_sound('teleporter') end`);
-    lines.push(`        end`);
+    lines.push(`    if pa and pb then table.insert(portals, { pa = pa, pb = pb }) end`);
+    lines.push(`  end`);
+    lines.push(`  if #portals == 0 then return end`);
+    lines.push(`  for _, p in ipairs(world.players()) do`);
+    lines.push(`    if p:alive() and (p.data._p_cool or 0) < now then`);
+    lines.push(`      local x,y,z = p:pos()`);
+    lines.push(`      for _, pair in ipairs(portals) do`);
+    lines.push(`        local pa, pb = pair.pa, pair.pb`);
+    lines.push(`        if math.sqrt((x-pa.x)^2+(y-pa.y)^2+(z-pa.z)^2) < 1.8 then p.data._p_cool = now + 2.0; p:set_pos(pb.x, pb.y, pb.z+0.2); p:play_sound('teleporter'); break`);
+    lines.push(`        elseif math.sqrt((x-pb.x)^2+(y-pb.y)^2+(z-pb.z)^2) < 1.8 then p.data._p_cool = now + 2.0; p:set_pos(pa.x, pa.y, pa.z+0.2); p:play_sound('teleporter'); break end`);
     lines.push(`      end`);
     lines.push(`    end`);
     lines.push(`  end`);
@@ -497,6 +501,9 @@ export function generateVisualAndMutatorLua(
       out.push(`    end`);
       out.push(`  end`);
       out.push(`end)`);
+      out.push(`studio.on('player_leave', function(pl)`);
+      out.push(`  if pl and pl.slot == jug_slot then jug_slot = nil end`);
+      out.push(`end)`);
     }
   }
 
@@ -523,7 +530,7 @@ export function generateVisualAndMutatorLua(
     out.push(`    return true`);
     out.push(`  end`);
     out.push(`  if string.sub(lc, 1, 5) == '!buy ' then`);
-    out.push(`    local key = string.gsub(string.sub(lc, 6), '^%s+', '')`);
+    out.push(`    local key = string.match(string.sub(lc, 6), '^%s*(.-)%s*$') or ''`);
     out.push(`    local it = SHOP[key]`);
     out.push(`    if not it then pl:chat('Unknown !buy item.'); return true end`);
     out.push(`    if not pl:alive() then pl:chat('Must be alive to buy.'); return true end`);
@@ -752,9 +759,16 @@ export function generateVisualAndMutatorLua(
     }
     if (chatTrs.length > 0) {
       out.push(`studio.on('chat', function(pl, msg)`);
-      out.push(`  local ctx = { player=pl, text=msg }`);
+      out.push(`  local trimmed = string.match(msg or '', '^%s*(.-)%s*$') or ''`);
+      out.push(`  local ctx = { player=pl, text=trimmed }`);
       for (const t of chatTrs) {
-        out.push(`  if string.lower(msg) == string.lower(${lstr(t.condition)}) then ${emitTriggerActionLua(t)}; return true end`);
+        const chipCheck =
+          t.conditions && t.conditions.length > 0
+            ? ` and (${t.conditions.map(emitConditionChipLua).join(" and ")})`
+            : "";
+        out.push(
+          `  if string.lower(trimmed) == string.lower(${lstr(t.condition.trim())})${chipCheck} then ${emitTriggerActionLua(t)}; return true end`
+        );
       }
       out.push(`end)`);
     }

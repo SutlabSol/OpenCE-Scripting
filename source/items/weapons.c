@@ -1766,6 +1766,8 @@ static void weapon_magazine_start_reload(
 
 				magazine->state = _magazine_reloading;
 				magazine->original_time = magazine->state_timer = weapon_get_first_person_animation_time(weapon_index, 0, _first_person_weapon_animation_reload_while_empty, reload_type);
+				/* port: notify host Studio Lua when a weapon begins reloading. */
+				studio_gametype_on_weapon_reload(weapon_index, magazine_index);
 			}
 
 			weapon->weapon.flags &= ~FLAG(3);

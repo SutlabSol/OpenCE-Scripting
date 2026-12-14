@@ -558,6 +558,8 @@ static void race_complete_lap(
 
 	player->statistics.multiplayer_statistics.race_statistics.laps++;
 	player->multiplayer_special = game_time_get();
+	/* port: notify host Studio Lua when a player completes a race lap. */
+	studio_gametype_on_race_lap(player_index);
 
 	team_score = player->statistics.multiplayer_statistics.race_statistics.laps;
 	data_iterator_new(&iterator, player_data);

@@ -43,6 +43,22 @@ boolean studio_gametype_no_fall_damage(void);
 boolean studio_gametype_reflexive_damage(void);
 boolean studio_gametype_chat_command(long player_index, char const *text);
 
+/* Host gameplay event dispatchers (no-ops when inactive or on distributed clients). */
+unsigned char studio_gametype_allow_vehicle_enter(long unit_index, long target_unit_index, short seat_index);
+void studio_gametype_on_vehicle_exit(long unit_index, long target_unit_index, short seat_index);
+void studio_gametype_on_weapon_pickup(long unit_index, long weapon_index, short slot_index);
+void studio_gametype_on_weapon_drop(long unit_index, long weapon_index);
+void studio_gametype_on_weapon_reload(long weapon_index, short magazine_index);
+void studio_gametype_on_grenade_throw(long unit_index, short grenade_type);
+void studio_gametype_on_projectile_impact(long projectile_index, union real_point3d const *impact_point, long hit_object_index);
+void studio_gametype_on_flag_pickup(long player_index, long team_index);
+void studio_gametype_on_flag_score(long player_index, long team_index);
+void studio_gametype_on_flag_return(long player_index, long team_index);
+void studio_gametype_on_oddball_pickup(long player_index, long ball_object_index);
+void studio_gametype_on_oddball_drop(long player_index, long ball_object_index);
+void studio_gametype_on_king_player_hill(long player_index, unsigned char on_hill);
+void studio_gametype_on_race_lap(long player_index);
+
 /* Weapon/Vehicle/Equipment remaps registered dynamically by studio.remap(). */
 long studio_gametype_remap_weapon(long definition_index);
 long studio_gametype_remap_vehicle(long definition_index);

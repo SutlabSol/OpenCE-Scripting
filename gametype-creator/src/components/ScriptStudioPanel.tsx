@@ -11,6 +11,7 @@ import {
   Sparkles,
   Upload,
 } from "lucide-react";
+import { copyTextToClipboard } from "../core/bridge";
 import { LUA_API_REFERENCE, runLuaDryRun, type DryRunReport } from "../core/dryRun";
 import { compileEffectiveLua, generateVisualAndMutatorLua } from "../core/luaGenerator";
 import { translateSappLua } from "../core/sappTranslator";
@@ -117,12 +118,54 @@ export const ScriptStudioPanel: React.FC<Props> = ({
       const end = ta.selectionEnd ?? start;
       const next = `${baseText.slice(0, start)}${snippet}${baseText.slice(end)}`;
       setScript({ customLua: next });
+      const cursor = start + snippet.length;
+      window.requestAnimationFrame(() => {
+        textareaRef.current?.focus();
+        textareaRef.current?.setSelectionRange(cursor, cursor);
+      });
     } else {
-      setScript({
-        customLua: `${baseText.trimEnd()}\n\n${snippet}`,
+      const prefix = baseText.trimEnd();
+      const inserted = prefix ? `${prefix}\n\n${snippet}` : snippet;
+      setScript({ customLua: inserted });
+      window.requestAnimationFrame(() => {
+        const el = textareaRef.current;
+        if (el) {
+          el.focus();
+          el.setSelectionRange(inserted.length, inserted.length);
+        }
       });
     }
     onToast("Inserted OpenCE Lua snippet.");
+  };
+
+  const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== "Tab" || project.script.mode === "generated") return;
+    e.preventDefault();
+    const ta = e.currentTarget;
+    const val = ta.value;
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+
+    if (e.shiftKey) {
+      const lineStart = val.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
+      const lineText = val.slice(lineStart, end);
+      if (lineText.startsWith("  ")) {
+        const next = `${val.slice(0, lineStart)}${val.slice(lineStart + 2)}`;
+        setScript({ customLua: next });
+        const ns = Math.max(lineStart, start - 2);
+        const ne = Math.max(lineStart, end - 2);
+        window.requestAnimationFrame(() => {
+          textareaRef.current?.setSelectionRange(ns, ne);
+        });
+      }
+      return;
+    }
+
+    const next = `${val.slice(0, start)}  ${val.slice(end)}`;
+    setScript({ customLua: next });
+    window.requestAnimationFrame(() => {
+      textareaRef.current?.setSelectionRange(start + 2, start + 2);
+    });
   };
 
   const handleRunDryRun = () => {
@@ -148,7 +191,7 @@ export const ScriptStudioPanel: React.FC<Props> = ({
               Tier 3: OpenCE Lua 5.4.9 Script Studio, API Reference &amp; Dry-Run
             </h2>
             <p className="text-slate-300">
-              Executes inside <code className="text-sky-300">studio_lua.c</code> (8 MiB heap, 400k-instruction watchdog, 128P HUD sync, 47 Player methods, 9 <code className="text-sky-300">input_edge</code> keys).
+              Executes inside <code className="text-sky-300">studio_lua.c</code> (8 MiB heap, 400k-instruction watchdog, 128P HUD sync, 54 Player methods, 14 Object methods, 29 events).
             </p>
           </div>
           <span className="px-2.5 py-1 rounded-lg bg-[#031024] border border-[#2299ff]/60 font-mono text-sky-300">
@@ -288,10 +331,13 @@ export const ScriptStudioPanel: React.FC<Props> = ({
               >
                 <option value="all">All Namespaces</option>
                 <option value="player">pl:* (Player)</option>
+                <option value="object">obj:* (Object)</option>
+                <option value="studio">studio.*</option>
                 <option value="world">world.*</option>
                 <option value="map">map.*</option>
                 <option value="match">match.*</option>
                 <option value="bots">bots.*</option>
+                <option value="server">server.*</option>
                 <option value="storage">storage.*</option>
                 <option value="timer">timer.*</option>
                 <option value="events">Events &amp; Keys</option>
@@ -371,8 +417,8 @@ export const ScriptStudioPanel: React.FC<Props> = ({
           <button
             type="button"
             onClick={async () => {
-              await navigator.clipboard.writeText(effectiveLua);
-              onToast("Copied effective Lua 5.4 script to clipboard.");
+              const ok = await copyTextToClipboard(effectiveLua);
+              onToast(ok ? "Copied effective Lua 5.4 script to clipboard." : "Clipboard copy failed.");
             }}
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#04152e] border border-[#2299ff]/60 text-sky-300 hover:border-white"
           >
@@ -386,6 +432,7 @@ export const ScriptStudioPanel: React.FC<Props> = ({
           value={editableSource}
           readOnly={project.script.mode === "generated"}
           onChange={(e) => setScript({ customLua: e.target.value })}
+          onKeyDown={handleTextareaKeyDown}
           spellCheck={false}
           rows={17}
           className={`w-full bg-[#020813] border border-[#2299ff]/50 rounded-lg p-3 font-mono text-xs leading-relaxed focus:outline-none focus:border-white ${

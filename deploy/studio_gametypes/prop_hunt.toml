@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "Classic Hide & Seek on stock maps powered 100% by Lua 5.4 + Msg 108/109 dynamic collision_model disguises."
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

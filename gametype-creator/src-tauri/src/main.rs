@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom, Write};
-use std::net::TcpStream;
+use std::net::{TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -217,6 +217,7 @@ fn save_gametype_file(
         .to_string();
 
     if let Some(dir) = target_dir.filter(|d| !d.trim().is_empty()) {
+        fs::create_dir_all(&dir).map_err(|e| format!("Failed to create directory {}: {}", dir, e))?;
         let path = Path::new(&dir).join(&clean_name);
         fs::write(&path, content.as_bytes()).map_err(|e| format!("Failed to write {}: {}", path.display(), e))?;
         return Ok(path.to_string_lossy().to_string());
@@ -512,7 +513,12 @@ fn rcon_http_request(
     body: Option<String>,
     content_type: Option<String>,
 ) -> Result<HttpResponsePayload, String> {
-    let trimmed = url.trim();
+    let sanitize_hdr = |v: &str| -> String {
+        v.chars().filter(|&c| c != '\r' && c != '\n').collect()
+    };
+    let clean_url = sanitize_hdr(&url);
+    let clean_method = sanitize_hdr(&method);
+    let trimmed = clean_url.trim();
     let rest = trimmed
         .strip_prefix("http://")
         .ok_or_else(|| "Only http:// URLs are supported by native RCON client (use https:// in browser PWA).".to_string())?;
@@ -527,15 +533,39 @@ fn rcon_http_request(
         format!("{}:80", host_port)
     };
 
-    let mut stream = TcpStream::connect(&addr).map_err(|e| format!("Connect failed ({}): {}", addr, e))?;
+    let sock_addrs: Vec<_> = addr
+        .to_socket_addrs()
+        .map_err(|e| format!("Resolve failed ({}): {}", addr, e))?
+        .collect();
+    if sock_addrs.is_empty() {
+        return Err(format!("Could not resolve host ({})", addr));
+    }
+    let mut stream_opt = None;
+    let mut last_err = None;
+    for sock in &sock_addrs {
+        match TcpStream::connect_timeout(sock, Duration::from_secs(5)) {
+            Ok(s) => {
+                stream_opt = Some(s);
+                break;
+            }
+            Err(e) => last_err = Some(e),
+        }
+    }
+    let mut stream = stream_opt.ok_or_else(|| {
+        format!(
+            "Connect failed ({}): {}",
+            addr,
+            last_err.map(|e| e.to_string()).unwrap_or_else(|| "timeout".into())
+        )
+    })?;
     let _ = stream.set_read_timeout(Some(Duration::from_secs(8)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(8)));
 
     let payload_bytes = body.as_deref().unwrap_or("").as_bytes();
-    let ctype = content_type.as_deref().unwrap_or("application/json");
+    let ctype = sanitize_hdr(content_type.as_deref().unwrap_or("application/json"));
     let mut req = format!(
         "{} {} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\nContent-Length: {}\r\n",
-        method.to_uppercase(),
+        clean_method.to_uppercase(),
         path,
         host_port,
         payload_bytes.len()
@@ -543,7 +573,7 @@ fn rcon_http_request(
     if body.is_some() {
         req.push_str(&format!("Content-Type: {}\r\n", ctype));
     }
-    if let Some(tok) = token.filter(|t| !t.is_empty()) {
+    if let Some(tok) = token.map(|t| sanitize_hdr(&t)).filter(|t| !t.is_empty()) {
         req.push_str(&format!("Authorization: Bearer {}\r\n", tok));
     }
     req.push_str("\r\n");
@@ -555,12 +585,12 @@ fn rcon_http_request(
 
     let mut raw = Vec::new();
     stream.read_to_end(&mut raw).map_err(|e| e.to_string())?;
-    let raw_str = String::from_utf8_lossy(&raw).to_string();
 
-    let (head, resp_body) = match raw_str.find("\r\n\r\n") {
-        Some(idx) => (&raw_str[..idx], &raw_str[idx + 4..]),
-        None => (raw_str.as_str(), ""),
+    let (head_bytes, resp_body_bytes) = match raw.windows(4).position(|w| w == b"\r\n\r\n") {
+        Some(idx) => (&raw[..idx], &raw[idx + 4..]),
+        None => (raw.as_slice(), &[][..]),
     };
+    let head = String::from_utf8_lossy(head_bytes);
 
     let status_line = head.lines().next().unwrap_or("");
     let status: u16 = status_line
@@ -569,7 +599,6 @@ fn rcon_http_request(
         .and_then(|s| s.parse().ok())
         .unwrap_or(0);
 
-    // Handle simple chunked transfer encoding if present
     let mut headers_lc: HashMap<String, String> = HashMap::new();
     for line in head.lines().skip(1) {
         if let Some((k, v)) = line.split_once(':') {
@@ -578,9 +607,10 @@ fn rcon_http_request(
     }
 
     let final_body = if headers_lc.get("transfer-encoding").map(|v| v.contains("chunked")).unwrap_or(false) {
-        decode_chunked(resp_body)
+        let decoded = decode_chunked_bytes(resp_body_bytes);
+        String::from_utf8_lossy(&decoded).to_string()
     } else {
-        resp_body.to_string()
+        String::from_utf8_lossy(resp_body_bytes).to_string()
     };
 
     Ok(HttpResponsePayload {
@@ -589,25 +619,29 @@ fn rcon_http_request(
     })
 }
 
-fn decode_chunked(input: &str) -> String {
-    let mut out = String::new();
-    let mut rest = input;
+fn decode_chunked_bytes(mut rest: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
     loop {
-        let Some(crlf) = rest.find("\r\n") else { break };
-        let size_hex = rest[..crlf].split(';').next().unwrap_or("").trim();
-        let Ok(sz) = usize::from_str_radix(size_hex, 16) else { break };
+        let Some(crlf) = rest.windows(2).position(|w| w == b"\r\n") else {
+            break;
+        };
+        let line = String::from_utf8_lossy(&rest[..crlf]);
+        let size_hex = line.split(';').next().unwrap_or("").trim();
+        let Ok(sz) = usize::from_str_radix(size_hex, 16) else {
+            break;
+        };
         if sz == 0 {
             break;
         }
         rest = &rest[crlf + 2..];
         if rest.len() < sz {
-            out.push_str(rest);
+            out.extend_from_slice(rest);
             break;
         }
-        out.push_str(&rest[..sz]);
+        out.extend_from_slice(&rest[..sz]);
         rest = &rest[sz..];
-        if let Some(after) = rest.strip_prefix("\r\n") {
-            rest = after;
+        if rest.starts_with(b"\r\n") {
+            rest = &rest[2..];
         }
     }
     out

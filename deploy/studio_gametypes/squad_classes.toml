@@ -45,7 +45,6 @@ kill_in_order = false
 [studio]
 description = "5 selectable RPG classes (!class scout|heavy|sniper|medic|ghost) each with a unique [Q] active ability!"
 author = "OpenCE Studio"
-script_mode = "hybrid"
 sapp_compat = false
 
 [script]

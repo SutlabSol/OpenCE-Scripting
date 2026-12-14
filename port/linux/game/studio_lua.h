@@ -32,6 +32,23 @@ boolean studio_lua_on_damage_pre(long attacker_player_index, long victim_player_
 	real *multiplier_io, boolean *bypass_shields_io, boolean is_headshot);
 boolean studio_lua_on_lethal_damage(long attacker_player_index, long victim_player_index);
 void studio_lua_on_weapon_fire(long player_index, long weapon_def_index);
+boolean studio_lua_on_vehicle_enter(long player_index, long vehicle_object_index, short seat_index);
+void studio_lua_on_vehicle_exit(long player_index, long vehicle_object_index, short seat_index);
+void studio_lua_on_weapon_pickup(long player_index, long weapon_object_index, short slot_index);
+void studio_lua_on_weapon_drop(long player_index, long weapon_object_index);
+void studio_lua_on_weapon_reload(long player_index, long weapon_object_index, short magazine_index);
+void studio_lua_on_grenade_throw(long player_index, short grenade_type);
+void studio_lua_on_projectile_impact(long owner_player_index, long proj_def_index,
+	real_point3d const *impact_point, long hit_object_index);
+void studio_lua_on_flag_pickup(long player_index, long team_index);
+void studio_lua_on_flag_score(long player_index, long team_index);
+void studio_lua_on_flag_return(long player_index, long team_index);
+void studio_lua_on_oddball_pickup(long player_index, long ball_object_index);
+void studio_lua_on_oddball_drop(long player_index, long ball_object_index);
+void studio_lua_on_hill_enter(long player_index);
+void studio_lua_on_hill_exit(long player_index);
+void studio_lua_on_race_lap(long player_index, short lap_count);
+void studio_lua_on_team_change(long player_index, long old_team, long new_team);
 
 /* Tag & round helpers implemented in studio_gametype.c for studio_lua.c. */
 long studio_host_player_by_slot(short slot);

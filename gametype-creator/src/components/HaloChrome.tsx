@@ -231,7 +231,7 @@ export const OpenCENameplate: React.FC<NameplateProps> = ({
     <div className="shrink-0 space-y-1 text-right">
       <div className="haloce-nameplate rounded-lg px-3 py-1.5 inline-flex items-center gap-3 text-left">
         <img
-          src="/assets/icon/opence-icon-256.png"
+          src="./assets/icon/opence-icon-256.png"
           alt="OpenCE Emblem"
           className="w-9 h-9 rounded-md border border-[#59b7ff]/80 shadow bg-[#031226]"
         />
