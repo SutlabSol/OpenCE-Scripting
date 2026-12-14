@@ -411,8 +411,8 @@ export function lintProject(
 
   results.push({
     severity: "ok",
-    code: "LUA_V44_OK",
-    message: `OpenCE Lua 5.4 + Msg 108/109 FX Sync (HALO_PORT_NETWORK_VERSION=44 preserved).`,
+    code: "LUA_V45_OK",
+    message: `OpenCE Lua 5.4 + Msg 108/109 FX Sync (HALO_PORT_NETWORK_VERSION=45 preserved).`,
     section: "Sync",
   });
 

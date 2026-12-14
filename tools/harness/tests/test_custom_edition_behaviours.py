@@ -31,6 +31,7 @@ def generated(fault=None, fault_target="texture_stage"):
         structure(xgpu_h, "xgpu_text"),
         enum_with(xgpu_h, "_xgpu_sampler_none"),
         structure(xgpu_h, "nv2a_pixel_shader_key"),
+        "static BOOL black_zsprite_adds_nothing(const struct nv2a_pixel_shader_key *key) { (void)key; return 0; }",
         enum_with(psh_c, "_mode_none"),
         enum_with(formats_h, "_custom_edition_behaviour_gearbox_chicago_multiply"),
     ]

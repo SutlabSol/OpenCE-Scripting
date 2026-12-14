@@ -34,7 +34,7 @@ for (const base of BLANK_BASES) {
   assert.ok(toml.includes("[studio]"), `Blank ${base} must emit [studio]`);
   assert.ok(toml.includes("[script]"), `Blank ${base} must emit [script]`);
   assert.ok(diags.some((d) => d.code === "LUA_SYNTAX_OK"));
-  assert.ok(diags.some((d) => d.code === "LUA_V44_OK"));
+  assert.ok(diags.some((d) => d.code === "LUA_V45_OK"));
 }
 
 assert.equal(STARTER_PRESETS.length, 47, "Expected 47 Lua 5.4 Studio starter presets");
@@ -260,7 +260,7 @@ assert.equal(parsedVanilla.universal.scoreToWin, 50);
   assert.ok(badDiags.some((d) => d.code === "UNSAFE_SCRIPT_FILE" && d.severity === "error"));
   assert.ok(badDiags.some((d) => d.code === "LUA_SANDBOX_FORBIDDEN" && d.severity === "error"));
   assert.ok(badDiags.some((d) => d.code === "LUA_UNBALANCED_END" && d.severity === "error"));
-  assert.ok(badDiags.some((d) => d.code === "LUA_V44_OK" && d.severity === "ok"));
+  assert.ok(badDiags.some((d) => d.code === "LUA_V45_OK" && d.severity === "ok"));
 }
 
 // Regression: Triggers, Juggernaut role transfer, set_role + buy_zone, scriptFile mode, and zero set_ammo(nil,...)

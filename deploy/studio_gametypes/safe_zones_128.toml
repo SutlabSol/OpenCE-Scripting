@@ -1,4 +1,4 @@
-# OpenCE Lua 5.4 Studio Gametype Bundle (Network v44 Compatible)
+# OpenCE Lua 5.4 Studio Gametype Bundle (Network v45 Compatible)
 # Drop into gametypes/ or push via PUT /api/gametypes/safe_zones_128
 base = "slayer"
 name = "Ring BR 128"

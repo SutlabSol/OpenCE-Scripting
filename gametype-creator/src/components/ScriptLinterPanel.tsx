@@ -42,7 +42,7 @@ export const ScriptLinterPanel: React.FC<Props> = ({
             </p>
           </div>
           <span className="px-2.5 py-1 rounded bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 font-semibold">
-            v44 Wire Safe
+            v45 Wire Safe
           </span>
         </div>
 

@@ -1,4 +1,4 @@
-export const APP_VERSION = "0.9.1";
+export const APP_VERSION = "0.9.2";
 
 export interface ReleaseNoteEntry {
   version: string;
@@ -8,6 +8,15 @@ export interface ReleaseNoteEntry {
 }
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
+  {
+    version: "0.9.2",
+    date: "2026-12-15",
+    title: "Upstream OpenCE Sync (eb443518, Network v45) & Studio Compatibility",
+    highlights: [
+      "Synced PropHunt - GT C / OpenCE-Scripting with upstream OpenCommunityEdition/OpenCE main (eb443518, 153 commits): Network Protocol v45 feature negotiation, Forge Phase 1 sidecar playback, Discord Rich Presence, LAN connect by IP, enemy vehicle entry, time-remaining countdown, SDR bloom, and Modern Soft shadow refinements.",
+      "Updated all Creator protocol indicators, linter checks, and all 47 exported deploy/studio_gametypes/*.toml bundles to Network v45 compatibility while preserving additive Msg 108/109 FX sync.",
+    ],
+  },
   {
     version: "0.9.1",
     date: "2026-12-13",

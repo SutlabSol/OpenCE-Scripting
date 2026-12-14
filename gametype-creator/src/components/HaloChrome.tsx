@@ -117,7 +117,7 @@ export const FramelessWindowBar: React.FC<FramelessBarProps> = ({
       {/* Center Curved Halo Tab Notch (Echoing Server Browser Top Curve) */}
       <div className="hidden xl:flex haloce-curve-notch px-5 py-1 items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-white">
         <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-        <span>LUA 5.4 STUDIO &middot; WIRE v44 + MSG 108/109</span>
+        <span>LUA 5.4 STUDIO &middot; WIRE v45 + MSG 108/109</span>
       </div>
 
       {/* Right Utility Controls + Curved Corner Window Controls */}

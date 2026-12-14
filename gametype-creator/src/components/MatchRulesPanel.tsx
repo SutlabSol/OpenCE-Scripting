@@ -51,11 +51,11 @@ export const MatchRulesPanel: React.FC<Props> = ({ project, onChange, onNavigate
           <div>
             <h2 className="text-sm font-bold text-white uppercase tracking-wider">Identity &amp; Base Multiplayer Engine</h2>
             <p className="text-xs text-slate-400">
-              Runs out-of-the-box on any stock Halo CE / PC / Xbox Multiplayer map (v44 Lua 5.4 Studio).
+              Runs out-of-the-box on any stock Halo CE / PC / Xbox Multiplayer map (v45 Lua 5.4 Studio).
             </p>
           </div>
           <span className="px-2.5 py-1 rounded-lg bg-sky-950/60 border border-[#2896FF]/40 text-xs font-semibold text-sky-300">
-            Multiplayer (v44 Lua 5.4)
+            Multiplayer (v45 Lua 5.4)
           </span>
         </div>
 

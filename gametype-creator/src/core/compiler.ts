@@ -141,7 +141,7 @@ export function compileToml(project: GametypeProject): string {
   const relScript = project.script.scriptFile.trim();
 
   const lines: string[] = [];
-  lines.push(`# OpenCE Lua 5.4 Studio Gametype Bundle (Network v44 Compatible)`);
+  lines.push(`# OpenCE Lua 5.4 Studio Gametype Bundle (Network v45 Compatible)`);
   lines.push(`# Drop into gametypes/ or push via PUT /api/gametypes/${sanitizeGametypeSlug(project.meta.id)}`);
   lines.push(`base = ${tomlQuote(project.base)}`);
   lines.push(`name = ${tomlQuote(safeName)}`);
@@ -534,7 +534,7 @@ export function buildSubmissionMarkdown(project: GametypeProject, toml: string):
     ``,
     `- **ID:** \`${project.meta.id}\``,
     `- **Author:** ${project.meta.author}`,
-    `- **Base Engine:** \`${project.base}\` (OpenCE Lua 5.4 Studio, v44 Compatible)`,
+    `- **Base Engine:** \`${project.base}\` (OpenCE Lua 5.4 Studio, v45 Compatible)`,
     `- **Script Mode:** ${project.script.mode} | **Mutators:** ${enabledMutators} | **Forge Props:** ${project.forgeProps.length}`,
     `- **Description:** ${project.meta.description}`,
     ``,

@@ -129,7 +129,7 @@ export const ModeKnobsPanel: React.FC<Props> = ({ project, onChange, onNavigateT
       {/* OpenCE Green Cross-Play Bar */}
       <div className="opence-green-strip px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold tracking-wide">
         <span>
-          100% OPENCE CROSS-PLAY COMPATIBLE (WIRE v44 + MSG 108/109) &middot;{" "}
+          100% OPENCE CROSS-PLAY COMPATIBLE (WIRE v45 + MSG 108/109) &middot;{" "}
           {project.script.mode === "hybrid"
             ? visualActiveInHybrid
               ? "HYBRID MERGE ACTIVE (PRESET + VISUAL STACK)"

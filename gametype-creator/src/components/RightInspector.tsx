@@ -83,7 +83,7 @@ export const RightInspector: React.FC<Props> = ({
 
       <div className="bg-[#030b18] border border-[#2299ff]/40 rounded-lg p-3 space-y-2 text-xs">
         <div className="flex items-center justify-between">
-          <span className="font-semibold text-white">Vanilla Client Sync (v44)</span>
+          <span className="font-semibold text-white">Vanilla Client Sync (v45)</span>
           <button
             type="button"
             onClick={onOpenLinter}
