@@ -16,7 +16,7 @@ Halo: Combat Evolved for Linux, Windows, Android and the web
 </h2>
 
 <p align="center">
-<strong>OpenCE Scripting</strong> (<a href="https://github.com/SutlabSol/OpenCE-Scripting">SutlabSol/OpenCE-Scripting</a>) extends <a href="https://github.com/OpenCommunityEdition/OpenCE">OpenCommunityEdition/OpenCE</a> (synced with upstream <code>main</code> <code>eb443518</code>) with a <strong>host-authoritative sandboxed Lua 5.4.9 scripting runtime (<code>STUDIO</code> gametypes)</strong>, <strong>SAPP compatibility</strong>, <strong>additive wire replication (<code>Msg 108</code> &amp; <code>Msg 109</code>)</strong>, and the cross-platform <strong>OpenCE Gametype Creator (<code>v0.9.3</code>)</strong>.
+<strong>OpenCE Scripting</strong> (<a href="https://github.com/SutlabSol/OpenCE-Scripting">SutlabSol/OpenCE-Scripting</a>) extends <a href="https://github.com/OpenCommunityEdition/OpenCE">OpenCommunityEdition/OpenCE</a> (synced with upstream <code>main</code> <code>eb443518</code>) with a <strong>host-authoritative sandboxed Lua 5.4.9 scripting runtime (<code>STUDIO</code> gametypes)</strong>, <strong>SAPP compatibility</strong>, <strong>additive wire replication (<code>Msg 108</code> &amp; <code>Msg 109</code>)</strong>, and the cross-platform <strong>OpenCE Gametype Creator (<code>v0.9.4</code>)</strong>.
 <br><br>
 <strong>No game data is included. You need your own copy of Halo: Combat Evolved for the original Xbox to get started.</strong>
 </p>
@@ -77,7 +77,7 @@ All Lua execution is **host-authoritative only**; clients execute zero untrusted
 
 ---
 
-## OpenCE Gametype Creator (`gametype-creator/`, `v0.9.3`)
+## OpenCE Gametype Creator (`gametype-creator/`, `v0.9.4`)
 
 A companion visual studio built with **React + TypeScript + Tailwind + Tauri v2**, available as a native desktop app (**Windows, Linux, macOS**) and an installable cross-platform **Web PWA**, packaging **47 ready-to-play Starter Presets** (`Massive 128`, `Party`, `Movement`, `Tactical`, `PvE / Bots`, `Classic`), **24 Stackable Mutator Bricks**, **Keybind Abilities**, **2D `.map` Radar**, **SAPP Migrator**, **Dry-Run Simulator**, and **HTTP RCON Push**.
 

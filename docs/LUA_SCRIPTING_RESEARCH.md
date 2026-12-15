@@ -1,6 +1,6 @@
 # OpenCE Custom Gametype Creator — Architectural Research Report
 
-> **Status Note (`v0.9.3`):** This initial design report was written against historical commit `c6855d9cd7b70a6b339a19c911f7bce649a323d8`; the current implementation targets `v0.9.3` with `HALO_PORT_NETWORK_VERSION = 45` and additive `Msg 108` / `Msg 109` sync.
+> **Status Note (`v0.9.4`):** This initial design report was written against historical commit `c6855d9cd7b70a6b339a19c911f7bce649a323d8`; the current implementation targets `v0.9.4` with `HALO_PORT_NETWORK_VERSION = 45` and additive `Msg 108` / `Msg 109` sync.
 
 **Upstream Baseline Cloned:** `https://github.com/OpenCommunityEdition/OpenCE.git` (`main` branch)
 **Local Clone:** [OpenCE](file:///c:/Users/LeviB/Projects/OpenCE%20-%20Gametype%20Creator/OpenCE) (unmodified vanilla checkout)

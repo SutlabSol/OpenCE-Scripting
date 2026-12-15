@@ -163,6 +163,7 @@ static real_plane3d const hit_plane = { { 0.0f, 0.0f, 1.0f }, 0.0f };
 #define collision_log_start_time(...) ((void)0)
 #define collision_log_end_time(...) ((void)0)
 #define debug_collision_skip_objects FALSE
+#define network_studio_fx_is_disguised_object(object_index) FALSE
 
 #include "under_test.inc"
 

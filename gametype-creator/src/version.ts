@@ -1,4 +1,4 @@
-export const APP_VERSION = "0.9.3";
+export const APP_VERSION = "0.9.4";
 
 export interface ReleaseNoteEntry {
   version: string;
@@ -8,6 +8,15 @@ export interface ReleaseNoteEntry {
 }
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
+  {
+    version: "0.9.4",
+    date: "2026-12-15",
+    title: "CI Harness Fix & v0.9.4 Multi-Platform Release",
+    highlights: [
+      "Fixed the object_bounds_cache C harness test stub for Studio disguised-object collision checks so the full Linux CI test suite passes.",
+      "Built and published complete v0.9.4 Windows engine and Gametype Creator release archives with all 47 Studio presets and 4 vanilla presets.",
+    ],
+  },
   {
     version: "0.9.3",
     date: "2026-12-15",
