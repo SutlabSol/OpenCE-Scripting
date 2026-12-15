@@ -7,6 +7,7 @@ and clean re-scanning above the previous 64-entry limit.
 */
 
 #include "harness.h"
+#include <assert.h>
 #include <ctype.h>
 
 #define HALO_SERVER_BUILD 0
@@ -14,7 +15,14 @@ and clean re-scanning above the previous 64-entry limit.
 #include "server_toml.h"
 #include "studio_runtime.h"
 #include "tomlc17.h"
+/* (tomlc17 is C11's; its warnings are its own) */
+#ifndef static_assert
+#define static_assert _Static_assert
+#endif
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Weverything"
 #include "toml.inc"
+#pragma clang diagnostic pop
 
 enum { FAKE_FILES_MAX = 160 };
 

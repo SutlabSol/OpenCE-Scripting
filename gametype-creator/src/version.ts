@@ -1,4 +1,4 @@
-export const APP_VERSION = "0.9.4";
+export const APP_VERSION = "0.9.5";
 
 export interface ReleaseNoteEntry {
   version: string;
@@ -9,12 +9,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: "0.9.5",
+    date: "2026-12-15",
+    title: "Multi-Platform CI Parity & v0.9.5 Release",
+    highlights: [
+      "Updated the texture_stage_memo, test_android_ce_texture_cache, studio_runtime_catalog, and object_bounds_cache test fixtures for CE multipurpose channels, C11 tomlc17 static_assert, and Studio disguised-object checks so Linux CI passes.",
+      "Built and published complete v0.9.5 Windows engine and Gametype Creator release archives with all 47 Studio presets and 4 vanilla presets.",
+    ],
+  },
+  {
     version: "0.9.4",
     date: "2026-12-15",
     title: "CI Harness Fix & v0.9.4 Multi-Platform Release",
     highlights: [
       "Fixed the object_bounds_cache C harness test stub for Studio disguised-object collision checks so the full Linux CI test suite passes.",
-      "Built and published complete v0.9.4 Windows engine and Gametype Creator release archives with all 47 Studio presets and 4 vanilla presets.",
     ],
   },
   {

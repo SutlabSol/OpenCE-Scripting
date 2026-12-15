@@ -35,13 +35,13 @@ enum { _xgpu_sampler_none, _xgpu_sampler_2d, _xgpu_sampler_3d, _xgpu_sampler_cub
 struct nv2a_pixel_shader_key
 {
 	unsigned char sampler_type[4];
-	unsigned char coverage_alpha, point_threshold, ce_meter_channels;
+	unsigned char coverage_alpha, point_threshold, ce_meter_channels, ce_multipurpose_channels;
 };
 struct xgpu_texture_description
 {
 	DWORD format;
 	unsigned long width, height, depth, levels;
-	BOOL cube_map, linear, hires, hires_coverage, hires_point_threshold, ce_meter_channels, direct;
+	BOOL cube_map, linear, hires, hires_coverage, hires_point_threshold, ce_meter_channels, ce_multipurpose_channels, direct;
 };
 struct xgpu_render_target { GLuint texture; unsigned long width, height; };
 

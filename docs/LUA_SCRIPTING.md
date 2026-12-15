@@ -1,4 +1,4 @@
-# OpenCE Lua 5.4 Studio Scripting Guide (`v0.9.4`)
+# OpenCE Lua 5.4 Studio Scripting Guide (`v0.9.5`)
 
 **OpenCE Scripting** adds host-authoritative, sandboxed Lua 5.4.9 scripting to OpenCE gametypes (`gametypes/<slug>.toml`) and global server scripts (`server.global_scripts`) while preserving Wire Network Version `45` for vanilla clients across desktop, dedicated server, Android, and Web builds.
 
