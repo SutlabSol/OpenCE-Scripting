@@ -1,9 +1,11 @@
 # OpenCE Custom Gametype Creator — Architectural Research Report
 
+> **Status Note (`v0.9.3`):** This initial design report was written against historical commit `c6855d9cd7b70a6b339a19c911f7bce649a323d8`; the current implementation targets `v0.9.3` with `HALO_PORT_NETWORK_VERSION = 45` and additive `Msg 108` / `Msg 109` sync.
+
 **Upstream Baseline Cloned:** `https://github.com/OpenCommunityEdition/OpenCE.git` (`main` branch)
 **Local Clone:** [OpenCE](file:///c:/Users/LeviB/Projects/OpenCE%20-%20Gametype%20Creator/OpenCE) (unmodified vanilla checkout)
 **Verified Commit:** `c6855d9cd7b70a6b339a19c911f7bce649a323d8` (`2026-12-02 01:30:04 +0000` — `Merge pull request #825 from OpenCommunityEdition/testing`)
-**Network Protocol Baseline:** `HALO_PORT_NETWORK_VERSION = 44` (`OLDEST = 43`, `OLDEST_MCC = 44`) in [halo_port_limits.h](file:///c:/Users/LeviB/Projects/OpenCE%20-%20Gametype%20Creator/OpenCE/port/linux/include/halo_port_limits.h)
+**Network Protocol Baseline:** `HALO_PORT_NETWORK_VERSION = 45` (`OLDEST = 43`, `OLDEST_MCC = 44`) in [halo_port_limits.h](../port/linux/include/halo_port_limits.h)
 
 ---
 
@@ -200,7 +202,7 @@ An external API-style program & studio (**OpenCE Gametype Creator**) should trea
 |  - Runs Rules/Triggers/Roles + eval_hs() on Host @ 30 Hz              |
 |  - Uses ONLY existing synced primitives (vtable, objects, AI, chat)   |
 +-----------------------------------+-----------------------------------+
-                                    | Standard Netcode v44 (ZERO changes)
+                                    | Standard Netcode v45 (additive Msg 108/109)
                                     v
 +-----------------------------------------------------------------------+
 |       100% Unmodified Vanilla OpenCE Clients (Win / Linux / Web / APK)|

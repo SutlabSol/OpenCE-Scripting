@@ -1,4 +1,4 @@
-export const APP_VERSION = "0.9.2";
+export const APP_VERSION = "0.9.3";
 
 export interface ReleaseNoteEntry {
   version: string;
@@ -8,6 +8,16 @@ export interface ReleaseNoteEntry {
 }
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
+  {
+    version: "0.9.3",
+    date: "2026-12-15",
+    title: "128 Studio Gametype Capacity, Forge Sidecar Coexistence & Protocol v45 Docs",
+    highlights: [
+      "Raised the Studio gametype limit from 64 to 128 (with matching in-game menu and saved-gametype enumeration headroom) so custom gametypes fit alongside the 47 bundled presets.",
+      "Added regression checks covering the 128-gametype limit and coexistence between Forge Phase 1 sidecars and Studio runtime props / Prop Hunt catalogs.",
+      "Updated scripting documentation and comments to Network Protocol v45.",
+    ],
+  },
   {
     version: "0.9.2",
     date: "2026-12-15",

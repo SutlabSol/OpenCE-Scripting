@@ -3594,7 +3594,8 @@ Xbox's networking, run by the engine's port entry points
 
 #define MAXIMUM_ADVERTISED_GAMES 9
 #define GAMETYPE_ROWS 10
-#define MAXIMUM_GAMETYPES 100
+/* room for Xbox defaults, OpenCE modes, up to 128 Studio gametypes, and custom saves */
+#define MAXIMUM_GAMETYPES 256
 #define BROWSER_ROWS 15
 /* the server browser's source tab's words and arrows while another item
 has the focus (lobby_browser_source) */

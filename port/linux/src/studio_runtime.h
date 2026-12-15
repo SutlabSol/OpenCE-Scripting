@@ -12,7 +12,8 @@ Platform catalog and Lua 5.4 script loader for OpenCE Studio gametypes
 
 enum
 {
-	STUDIO_GAMETYPES_MAX = 64,
+	/* 128 slots (~192 KiB static .bss) fit inside game_variant_options.reserved[1] (0..255) */
+	STUDIO_GAMETYPES_MAX = 128,
 	STUDIO_GLOBAL_SCRIPTS_MAX = 8,
 	STUDIO_SCRIPT_MAX_BYTES = 256 * 1024
 };

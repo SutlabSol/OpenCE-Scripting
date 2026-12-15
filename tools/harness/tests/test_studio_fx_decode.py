@@ -1,7 +1,7 @@
 """Studio entity & FX distributed messages (port/linux/game/network_studio_fx.c):
 message recognition, host authority & unreliable datagram rejection, entity disguise
 index sanitizing, HUD/timer/flash/navpoint/Forge prop bounds, and 128-player
-per-machine HUD packing without overflowing Wire v44 slots."""
+per-machine HUD packing without overflowing Wire v45 slots."""
 
 import re
 import sys

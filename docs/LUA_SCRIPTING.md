@@ -1,6 +1,6 @@
-# OpenCE Lua 5.4 Studio Scripting Guide (`v0.9.0`)
+# OpenCE Lua 5.4 Studio Scripting Guide (`v0.9.3`)
 
-**OpenCE Scripting** adds host-authoritative, sandboxed Lua 5.4.9 scripting to OpenCE gametypes (`gametypes/<slug>.toml`) and global server scripts (`server.global_scripts`) while preserving Wire Network Version `44` for vanilla clients across desktop, dedicated server, Android, and Web builds.
+**OpenCE Scripting** adds host-authoritative, sandboxed Lua 5.4.9 scripting to OpenCE gametypes (`gametypes/<slug>.toml`) and global server scripts (`server.global_scripts`) while preserving Wire Network Version `45` for vanilla clients across desktop, dedicated server, Android, and Web builds.
 
 ## Installing & Playing Studio Gametypes by Platform
 
@@ -33,7 +33,7 @@
 
 - **Zero OS / I/O / Debug / Coroutine access:** `os`, `io`, `package`, `debug`, `coroutine`, `dofile`, `loadfile`, `load`, and `collectgarbage` are omitted at compile and init time (`port/third_party/lua54/lcorolib.c` excluded).
 - **128-Player Scale & Resource Caps:** 8 MiB allocator cap (`studio_lua_alloc`), 400,000 VM instruction watchdog per callback (`STUDIO_LUA_MAX_INSTRUCTIONS`) with sticky 1-instruction re-arm across `pcall` nesting, 4-level recursive hook dispatch cap (`call_depth < 4`), 4,096-byte string pattern/repeat cap, 256 storage keys, max 32 spawns/tick (`256` tracked spawned objects), and 512 per-player cooldown entries.
-- **Per-Machine Packed HUD Sync:** `network_studio_fx.c` packs Msg 109 HUD banners strictly for each target client machine across 128-player lobbies while keeping Wire `44`.
+- **Per-Machine Packed HUD Sync:** `network_studio_fx.c` packs Msg 109 HUD banners strictly for each target client machine across 128-player lobbies while keeping Wire `45`.
 - **Allowlisted Console Execution:** `server.command(cmd)` (and SAPP `execute_command(cmd)`) enforces a strict token allowlist (`sv_say`, `say`, `sv_kick`, `kick`, `sv_ban`, `ban`, `sv_map_next`, `map_next`, `sv_end_game`, `end_game`, `sv_teams_balance`, `balance`, `sv_timelimit`, `timelimit`, `sv_players`, `players`, `sv_status`, `status`, `bots`), rejects shell/console metacharacters (`;`, `(`, `)`, `` ` ``, `$`, `|`, control chars), and bounds command length to 240 bytes.
 
 ## Events (`studio.on(event, fn)`)

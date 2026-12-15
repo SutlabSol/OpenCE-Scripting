@@ -3,7 +3,7 @@ NETWORK_STUDIO_FX.H
 
 Generalized Studio presentation, entity model/scale/collision/camera override,
 HUD text/timer/navpoint, screen flash, 3D sound, and stock-map Forge prop sync
-(preserves HALO_PORT_NETWORK_VERSION = 44 via Msg 108 and Msg 109).
+(preserves HALO_PORT_NETWORK_VERSION = 45 via Msg 108 and Msg 109).
 */
 
 #ifndef __NETWORK_STUDIO_FX_H

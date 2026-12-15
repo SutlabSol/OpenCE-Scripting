@@ -479,8 +479,8 @@ static void studio_fx_send_fx_message(long machine_index)
 		target_count = distributed_client_machines(targets, MAXIMUM_TRACKED_PLAYERS);
 	}
 
-	/* Pack HUD slots per target client machine so 128-player lobbies never
-	   truncate slots >= STUDIO_FX_HUD_SLOTS while preserving Wire v44 layout. */
+	/* pack HUD slots per target client machine so 128-player lobbies never
+	   truncate slots >= STUDIO_FX_HUD_SLOTS while keeping the v45 wire layout */
 	for (t = 0; t < target_count; t++)
 	{
 		long target_machine = targets[t];

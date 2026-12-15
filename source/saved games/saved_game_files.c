@@ -338,7 +338,8 @@ enum
 
 enum
 {
-	MAXIMUM_ENUMERATED_SAVED_GAME_FILES_ANY_TYPE_PER_MEMORY_UNIT = 100
+	/* port: raised from 100 so up to 128 Studio gametypes enumerate alongside Xbox/OpenCE defaults and saved profiles */
+	MAXIMUM_ENUMERATED_SAVED_GAME_FILES_ANY_TYPE_PER_MEMORY_UNIT = 256
 };
 
 enum
